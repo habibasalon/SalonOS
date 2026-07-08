@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>POS Print Hub - Receipt Preview</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/>
+<!-- Tailwind Theme Configuration -->
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-dim": "#d8dadd",
+                    "inverse-on-surface": "#eff1f4",
+                    "tertiary": "#795600",
+                    "tertiary-fixed-dim": "#ffba20",
+                    "primary-container": "#316ee6",
+                    "secondary-fixed-dim": "#c3c6d1",
+                    "on-tertiary-fixed-variant": "#5e4200",
+                    "surface-container-lowest": "#ffffff",
+                    "on-surface-variant": "#424654",
+                    "outline-variant": "#c3c6d6",
+                    "on-background": "#191c1e",
+                    "on-tertiary-fixed": "#271900",
+                    "surface": "#f7f9fc",
+                    "inverse-surface": "#2d3133",
+                    "surface-container-low": "#f2f4f7",
+                    "surface-container-high": "#e6e8eb",
+                    "surface-variant": "#e0e3e6",
+                    "background": "#f7f9fc",
+                    "error-container": "#ffdad6",
+                    "on-secondary-fixed": "#181c23",
+                    "primary-fixed-dim": "#b1c5ff",
+                    "on-primary-fixed": "#001946",
+                    "on-primary-container": "#fefcff",
+                    "on-primary": "#ffffff",
+                    "tertiary-container": "#986d00",
+                    "on-tertiary-container": "#fffbff",
+                    "primary-fixed": "#dae2ff",
+                    "secondary": "#5b5e68",
+                    "tertiary-fixed": "#ffdea8",
+                    "error": "#ba1a1a",
+                    "on-secondary": "#ffffff",
+                    "on-error-container": "#93000a",
+                    "surface-container-highest": "#e0e3e6",
+                    "on-surface": "#191c1e",
+                    "surface-tint": "#0257ce",
+                    "on-tertiary": "#ffffff",
+                    "surface-container": "#eceef1",
+                    "on-secondary-fixed-variant": "#434750",
+                    "surface-bright": "#f7f9fc",
+                    "outline": "#737785",
+                    "on-secondary-container": "#5f636c",
+                    "secondary-container": "#dcdfea",
+                    "primary": "#0054ca",
+                    "inverse-primary": "#b1c5ff",
+                    "secondary-fixed": "#dfe2ed",
+                    "on-error": "#ffffff",
+                    "on-primary-fixed-variant": "#00419e"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "container-padding": "24px",
+                    "gutter": "16px",
+                    "unit": "8px",
+                    "touch-target-min": "48px",
+                    "stack-gap": "12px"
+            },
+            "fontFamily": {
+                    "label-sm": ["JetBrains Mono"],
+                    "display-lg": ["Inter"],
+                    "headline-sm": ["Inter"],
+                    "title-lg": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "body-md": ["Inter"],
+                    "label-md": ["JetBrains Mono"]
+            },
+            "fontSize": {
+                    "label-sm": ["11px", {"lineHeight": "14px", "fontWeight": "500"}],
+                    "display-lg": ["44px", {"lineHeight": "52px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "headline-sm": ["22px", {"lineHeight": "28px", "fontWeight": "600"}],
+                    "title-lg": ["18px", {"lineHeight": "24px", "fontWeight": "600"}],
+                    "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "headline-md": ["28px", {"lineHeight": "36px", "fontWeight": "600"}],
+                    "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                    "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .receipt-paper {
+            background-color: #ffffff;
+            position: relative;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            mask-image: radial-gradient(circle at 50% 100%, transparent 10px, black 11px);
+            -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 10px), transparent calc(100% - 10px)), 
+                                radial-gradient(circle at 10px 100%, black 10px, transparent 10px);
+        }
+        /* Jagged edge simulation */
+        .jagged-bottom {
+            position: relative;
+        }
+        .jagged-bottom::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: -8px;
+            width: 100%;
+            height: 10px;
+            background: linear-gradient(-45deg, #ffffff 5px, transparent 0), 
+                        linear-gradient(45deg, #ffffff 5px, transparent 0);
+            background-size: 10px 10px;
+            background-repeat: repeat-x;
+        }
+        .paper-grain {
+            background-image: url("https://www.transparenttextures.com/patterns/felt.png");
+            opacity: 0.05;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md flex flex-col min-h-screen">
+<!-- TopAppBar -->
+<header class="bg-surface dark:bg-surface-container-low flex justify-between items-center w-full px-container-padding h-14 fixed top-0 z-50">
+<div class="flex items-center gap-3">
+<button class="h-10 w-10 flex items-center justify-center rounded-full hover:bg-surface-variant transition-opacity duration-150 active:opacity-80">
+<span class="material-symbols-outlined text-on-surface-variant">close</span>
+</button>
+<h1 class="text-title-lg font-title-lg font-bold text-primary dark:text-primary-fixed-dim">Receipt Preview</h1>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center gap-1 px-3 py-1 bg-surface-container-high rounded-full border border-outline-variant">
+<span class="material-symbols-outlined text-[16px] text-[#10b981]">line_start_square</span>
+<span class="text-label-md font-label-md text-on-surface-variant">ONLINE</span>
+</div>
+<button class="h-10 w-10 flex items-center justify-center rounded-full hover:bg-surface-variant transition-opacity duration-150 active:opacity-80">
+<span class="material-symbols-outlined text-on-surface-variant">share</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-grow flex flex-col items-center justify-start pt-20 pb-28 px-container-padding">
+<!-- Receipt Container (Paper Effect) -->
+<div class="receipt-paper jagged-bottom w-full max-w-[380px] p-8 relative overflow-visible border-x border-t border-outline-variant rounded-t-sm">
+<div class="absolute inset-0 paper-grain"></div>
+<!-- Logo / Brand Section -->
+<div class="flex flex-col items-center mb-8 text-center">
+<div class="w-16 h-16 bg-surface-container-high rounded-xl mb-4 flex items-center justify-center overflow-hidden border border-outline-variant">
+<img class="w-12 h-12 grayscale opacity-80" data-alt="A clean, minimalist monochrome logo of a coffee shop, featuring a stylized steaming cup and circular typography, centered on a pristine white background. Professional branding aesthetic with high contrast and sharp vector lines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBoXGnMnKYkrN5_Y87HNzI1qNhqRJmOqQlM_7mTGU2EjR4KH6Hk32-DONGBJXVkaac1hz0I7Sa7zW_vEg5P7BJ9XaJdPtFD6ByuHjoBFpGxR_a7ajiHJ2S_bR82zzhuX3_Q1F6xk70e7Kg1mLLy3SP13WZ4dBjJZjEZ5i7-OM9nABGSN-5V1y1szt1wh-rkE3KE9uhD13x0YHpYsIvjdIc9oOaXv1F7-7R7Kj9Gb5tvJg0UIC0HVkKDEQ"/>
+</div>
+<h2 class="font-label-md text-label-md uppercase tracking-widest text-on-surface">Lumina Coffee Roasters</h2>
+<p class="font-label-sm text-label-sm text-on-surface-variant mt-1">Terminal #1042 • Store #44</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant">October 24, 2023 • 14:42 PM</p>
+</div>
+<!-- Divider -->
+<div class="border-b border-dashed border-outline-variant mb-6"></div>
+<!-- Line Items -->
+<div class="space-y-4 mb-8">
+<div class="flex justify-between items-start">
+<div class="flex flex-col">
+<span class="font-label-md text-on-surface uppercase">Espresso Doppio</span>
+<span class="font-label-sm text-on-surface-variant">Qty: 1 x $4.50</span>
+</div>
+<span class="font-label-md text-on-surface">$4.50</span>
+</div>
+<div class="flex justify-between items-start">
+<div class="flex flex-col">
+<span class="font-label-md text-on-surface uppercase">Oat Milk Latte (L)</span>
+<span class="font-label-sm text-on-surface-variant">Qty: 2 x $6.75</span>
+<ul class="text-label-sm text-on-surface-variant list-disc list-inside ml-2">
+<li>Extra Hot</li>
+<li>Vanilla Syrup</li>
+</ul>
+</div>
+<span class="font-label-md text-on-surface">$13.50</span>
+</div>
+<div class="flex justify-between items-start">
+<div class="flex flex-col">
+<span class="font-label-md text-on-surface uppercase">Avocado Toast</span>
+<span class="font-label-sm text-on-surface-variant">Qty: 1 x $12.00</span>
+</div>
+<span class="font-label-md text-on-surface">$12.00</span>
+</div>
+</div>
+<!-- Divider -->
+<div class="border-b border-dashed border-outline-variant mb-6"></div>
+<!-- Summary -->
+<div class="space-y-2 mb-8">
+<div class="flex justify-between">
+<span class="font-label-md text-on-surface-variant uppercase">Subtotal</span>
+<span class="font-label-md text-on-surface">$30.00</span>
+</div>
+<div class="flex justify-between">
+<span class="font-label-md text-on-surface-variant uppercase">Tax (8.5%)</span>
+<span class="font-label-md text-on-surface">$2.55</span>
+</div>
+<div class="flex justify-between pt-4">
+<span class="font-title-lg text-title-lg font-bold text-on-surface uppercase">Total</span>
+<span class="font-title-lg text-title-lg font-bold text-primary">$32.55</span>
+</div>
+</div>
+<!-- Payment Info -->
+<div class="bg-surface-container-low p-4 rounded-lg mb-8 border border-outline-variant">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-sm text-on-surface-variant uppercase">Payment Method</span>
+<span class="font-label-md text-on-surface font-semibold uppercase">Visa •••• 4412</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-on-surface-variant uppercase">Auth Code</span>
+<span class="font-label-md text-on-surface">#A9921XB</span>
+</div>
+</div>
+<!-- Barcode Placeholder -->
+<div class="flex flex-col items-center gap-4">
+<div class="w-full h-12 bg-white flex flex-col items-center justify-center opacity-60">
+<div class="flex gap-1 h-full w-full justify-center">
+<!-- Simulated barcode bars -->
+<div class="w-1 bg-black h-full"></div>
+<div class="w-0.5 bg-black h-full"></div>
+<div class="w-2 bg-black h-full"></div>
+<div class="w-1 bg-black h-full"></div>
+<div class="w-0.5 bg-black h-full"></div>
+<div class="w-1.5 bg-black h-full"></div>
+<div class="w-0.5 bg-black h-full"></div>
+<div class="w-2 bg-black h-full"></div>
+<div class="w-1 bg-black h-full"></div>
+<div class="w-0.5 bg-black h-full"></div>
+<div class="w-1 bg-black h-full"></div>
+<div class="w-2 bg-black h-full"></div>
+<div class="w-1.5 bg-black h-full"></div>
+<div class="w-0.5 bg-black h-full"></div>
+<div class="w-1 bg-black h-full"></div>
+<div class="w-2 bg-black h-full"></div>
+</div>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Thank you for your visit!</p>
+</div>
+</div>
+<!-- Print Status / Settings Info (Contextual) -->
+<div class="mt-8 text-center max-w-[300px]">
+<p class="text-label-md font-label-md text-on-surface-variant mb-2">PAPER SPECS</p>
+<div class="flex gap-4 justify-center items-center">
+<div class="flex flex-col items-center">
+<span class="text-body-md font-body-md text-on-surface font-semibold">80mm</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Width</span>
+</div>
+<div class="h-4 w-px bg-outline-variant"></div>
+<div class="flex flex-col items-center">
+<span class="text-body-md font-body-md text-on-surface font-semibold">45%</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Roll Left</span>
+</div>
+<div class="h-4 w-px bg-outline-variant"></div>
+<div class="flex flex-col items-center">
+<span class="text-body-md font-body-md text-on-surface font-semibold">203 DPI</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Density</span>
+</div>
+</div>
+</div>
+</main>
+<!-- Floating Action Button -->
+<button class="fixed bottom-8 right-8 h-14 px-6 bg-primary-container text-on-primary-container rounded-full shadow-lg hover:bg-primary transition-transform duration-100 active:scale-95 flex items-center gap-3 z-50">
+<span class="material-symbols-outlined text-[24px]">print</span>
+<span class="text-label-md font-label-md font-bold uppercase tracking-wider">Print Receipt</span>
+</button>
+<!-- Bottom Navigation (Filtered to suppress because this is a task-focused sub-page) -->
+<!-- Per instructions: "suppress the navigation shell if the page intent is Task-Focused... any sub-page featuring a 'Close' or 'Back' action" -->
+<script>
+        // Micro-interaction for print button
+        const printBtn = document.querySelector('button.bg-primary-container');
+        printBtn.addEventListener('click', () => {
+            const originalText = printBtn.innerHTML;
+            printBtn.innerHTML = `
+                <span class="animate-spin material-symbols-outlined text-[24px]">sync</span>
+                <span class="text-label-md font-label-md font-bold uppercase tracking-wider">Sending...</span>
+            `;
+            printBtn.classList.add('opacity-80');
+            printBtn.disabled = true;
+
+            setTimeout(() => {
+                printBtn.innerHTML = `
+                    <span class="material-symbols-outlined text-[24px]">check_circle</span>
+                    <span class="text-label-md font-label-md font-bold uppercase tracking-wider">Printed!</span>
+                `;
+                printBtn.classList.remove('bg-primary-container');
+                printBtn.classList.add('bg-[#10b981]', 'text-white');
+                
+                setTimeout(() => {
+                    printBtn.innerHTML = originalText;
+                    printBtn.classList.remove('bg-[#10b981]', 'text-white', 'opacity-80');
+                    printBtn.classList.add('bg-primary-container', 'text-on-primary-container');
+                    printBtn.disabled = false;
+                }, 2000);
+            }, 1500);
+        });
+    </script>
+</body></html>

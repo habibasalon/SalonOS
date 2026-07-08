@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/>
+<title>POS Print Hub - Settings</title>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-dim": "#d8dadd",
+                        "inverse-on-surface": "#eff1f4",
+                        "tertiary": "#795600",
+                        "tertiary-fixed-dim": "#ffba20",
+                        "primary-container": "#316ee6",
+                        "secondary-fixed-dim": "#c3c6d1",
+                        "on-tertiary-fixed-variant": "#5e4200",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface-variant": "#424654",
+                        "outline-variant": "#c3c6d6",
+                        "on-background": "#191c1e",
+                        "on-tertiary-fixed": "#271900",
+                        "surface": "#f7f9fc",
+                        "inverse-surface": "#2d3133",
+                        "surface-container-low": "#f2f4f7",
+                        "surface-container-high": "#e6e8eb",
+                        "surface-variant": "#e0e3e6",
+                        "background": "#f7f9fc",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#181c23",
+                        "primary-fixed-dim": "#b1c5ff",
+                        "on-primary-fixed": "#001946",
+                        "on-primary-container": "#fefcff",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#986d00",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#dae2ff",
+                        "secondary": "#5b5e68",
+                        "tertiary-fixed": "#ffdea8",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface-container-highest": "#e0e3e6",
+                        "on-surface": "#191c1e",
+                        "surface-tint": "#0257ce",
+                        "on-tertiary": "#ffffff",
+                        "surface-container": "#eceef1",
+                        "on-secondary-fixed-variant": "#434750",
+                        "surface-bright": "#f7f9fc",
+                        "outline": "#737785",
+                        "on-secondary-container": "#5f636c",
+                        "secondary-container": "#dcdfea",
+                        "primary": "#0054ca",
+                        "inverse-primary": "#b1c5ff",
+                        "secondary-fixed": "#dfe2ed",
+                        "on-error": "#ffffff",
+                        "on-primary-fixed-variant": "#00419e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding": "24px",
+                        "gutter": "16px",
+                        "unit": "8px",
+                        "touch-target-min": "48px",
+                        "stack-gap": "12px"
+                    },
+                    "fontFamily": {
+                        "label-sm": ["JetBrains Mono"],
+                        "display-lg": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "title-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "label-sm": ["11px", {"lineHeight": "14px", "fontWeight": "500"}],
+                        "display-lg": ["44px", {"lineHeight": "52px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "headline-sm": ["22px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "title-lg": ["18px", {"lineHeight": "24px", "fontWeight": "600"}],
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-md": ["28px", {"lineHeight": "36px", "fontWeight": "600"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Custom Switch Styling */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #0054ca;
+            background-color: #0054ca;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #dae2ff;
+        }
+        /* Custom hide scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md selection:bg-primary-container selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="fixed top-0 z-50 w-full h-14 flex justify-between items-center px-container-padding bg-surface dark:bg-surface-container-low">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary dark:text-primary-fixed-dim" data-icon="print_connect">print_connect</span>
+<h1 class="text-title-lg font-title-lg font-bold text-primary dark:text-primary-fixed-dim">POS Print Hub</h1>
+</div>
+<div class="flex items-center gap-2">
+<div class="px-3 py-1 bg-tertiary-container text-on-tertiary-container rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">line_start_square</span>
+<span class="text-label-md font-label-md">ONLINE</span>
+</div>
+</div>
+</header>
+<main class="pt-20 pb-28 px-container-padding max-w-xl mx-auto">
+<!-- Welcome Area / Header Section -->
+<section class="mb-8">
+<h2 class="text-headline-sm font-headline-sm text-on-surface mb-2">Terminal Settings</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">Configure printing hardware and automated workflows for Terminal #1042.</p>
+</section>
+<!-- Categorized List -->
+<div class="space-y-stack-gap">
+<!-- Category: Print Quality -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+<div class="px-5 py-4 border-b border-outline-variant flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" data-icon="contrast">contrast</span>
+<h3 class="text-title-lg font-title-lg">Print Quality</h3>
+</div>
+<!-- Density Item -->
+<div class="flex items-center justify-between px-5 py-4 hover:bg-surface-variant transition-colors cursor-pointer group">
+<div class="flex-1">
+<p class="text-body-lg font-body-lg text-on-surface">Print Density</p>
+<p class="text-body-md font-body-md text-on-surface-variant">Adjust thermal darkness for receipts</p>
+</div>
+<div class="flex items-center gap-3 text-primary">
+<span class="text-label-md font-label-md">High (120%)</span>
+<span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</div>
+</div>
+<!-- Speed Item -->
+<div class="flex items-center justify-between px-5 py-4 hover:bg-surface-variant transition-colors cursor-pointer border-t border-outline-variant">
+<div class="flex-1">
+<p class="text-body-lg font-body-lg text-on-surface">Print Speed</p>
+<p class="text-body-md font-body-md text-on-surface-variant">Control motor frequency (mm/s)</p>
+</div>
+<div class="flex items-center gap-3 text-primary">
+<span class="text-label-md font-label-md">250mm/s</span>
+<span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</div>
+</div>
+</div>
+<!-- Category: Paper Size -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+<div class="px-5 py-4 border-b border-outline-variant flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" data-icon="description">description</span>
+<h3 class="text-title-lg font-title-lg">Paper Size</h3>
+</div>
+<div class="p-5 grid grid-cols-2 gap-4">
+<button class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-primary bg-primary-container text-on-primary-container transition-all" id="btn-80" onclick="selectPaper('80')">
+<span class="material-symbols-outlined text-[32px] mb-2" data-icon="square">square</span>
+<span class="text-label-md font-label-md">80mm Wide</span>
+<span class="text-[10px] opacity-70">Standard Desktop</span>
+</button>
+<button class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-outline-variant hover:border-primary transition-all" id="btn-58" onclick="selectPaper('58')">
+<span class="material-symbols-outlined text-[32px] mb-2" data-icon="rectangle">rectangle</span>
+<span class="text-label-md font-label-md">58mm Wide</span>
+<span class="text-[10px] opacity-70">Mobile / Handheld</span>
+</button>
+</div>
+</div>
+<!-- Category: Workflow -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+<div class="px-5 py-4 border-b border-outline-variant flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" data-icon="automation">automation</span>
+<h3 class="text-title-lg font-title-lg">Automatic Printing</h3>
+</div>
+<!-- Auto-Print Switch -->
+<div class="flex items-center justify-between px-5 py-4">
+<div class="flex-1">
+<p class="text-body-lg font-body-lg text-on-surface">Auto-Print Receipts</p>
+<p class="text-body-md font-body-md text-on-surface-variant">Print immediately after transaction</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+<!-- Kitchen Sync Switch -->
+<div class="flex items-center justify-between px-5 py-4 border-t border-outline-variant">
+<div class="flex-1">
+<p class="text-body-lg font-body-lg text-on-surface">Kitchen Copy Sync</p>
+<p class="text-body-md font-body-md text-on-surface-variant">Duplicate order to kitchen terminal</p>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<!-- Category: Device Info -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
+<div class="px-5 py-4 border-b border-outline-variant flex items-center gap-3">
+<span class="material-symbols-outlined text-primary" data-icon="info">info</span>
+<h3 class="text-title-lg font-title-lg">Device Information</h3>
+</div>
+<div class="p-5 space-y-4">
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Serial Number</span>
+<span class="font-label-sm text-label-sm text-on-surface">PRNT-HD-X99021</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Firmware Version</span>
+<span class="font-label-sm text-label-sm text-on-surface">v2.4.0 (Stable)</span>
+</div>
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Last Calibration</span>
+<span class="font-label-sm text-label-sm text-on-surface">Oct 24, 2023</span>
+</div>
+</div>
+<div class="px-5 pb-5">
+<button class="w-full h-12 border border-primary text-primary font-semibold rounded-lg hover:bg-primary-fixed transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined" data-icon="refresh">refresh</span>
+                        Check for Updates
+                    </button>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 h-20 bg-surface-container-lowest dark:bg-surface-container-lowest border-t border-outline-variant shadow-lg z-50 rounded-t-xl">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-secondary-fixed-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined text-[24px]">dashboard</span>
+<span class="text-label-md font-label-md mt-1">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-secondary-fixed-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined text-[24px]">bluetooth_searching</span>
+<span class="text-label-md font-label-md mt-1">Connect</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-on-secondary-fixed-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined text-[24px]">receipt_long</span>
+<span class="text-label-md font-label-md mt-1">History</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-container dark:bg-primary-container text-on-primary-container rounded-full px-5 py-1 scale-95 transition-transform duration-100" href="#">
+<span class="material-symbols-outlined text-[24px]">settings</span>
+<span class="text-label-md font-label-md mt-1">Settings</span>
+</a>
+</nav>
+<script>
+        function selectPaper(size) {
+            const btn80 = document.getElementById('btn-80');
+            const btn58 = document.getElementById('btn-58');
+            
+            if(size === '80') {
+                btn80.classList.add('border-primary', 'bg-primary-container', 'text-on-primary-container');
+                btn80.classList.remove('border-outline-variant');
+                btn58.classList.remove('border-primary', 'bg-primary-container', 'text-on-primary-container');
+                btn58.classList.add('border-outline-variant');
+            } else {
+                btn58.classList.add('border-primary', 'bg-primary-container', 'text-on-primary-container');
+                btn58.classList.remove('border-outline-variant');
+                btn80.classList.remove('border-primary', 'bg-primary-container', 'text-on-primary-container');
+                btn80.classList.add('border-outline-variant');
+            }
+        }
+        
+        // Interaction micro-animations
+        document.querySelectorAll('button, a').forEach(el => {
+            el.addEventListener('mousedown', () => el.style.transform = 'scale(0.97)');
+            el.addEventListener('mouseup', () => el.style.transform = 'scale(1)');
+            el.addEventListener('mouseleave', () => el.style.transform = 'scale(1)');
+        });
+    </script>
+</body></html>

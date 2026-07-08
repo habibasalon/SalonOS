@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Bluetooth Permissions | POS Print Hub</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-block;
+            line-height: 1;
+            text-transform: none;
+            letter-spacing: normal;
+            word-wrap: normal;
+            white-space: nowrap;
+            direction: ltr;
+        }
+        /* Custom micro-interaction for the pulse effect */
+        @keyframes bluetooth-pulse {
+            0% { transform: scale(1); opacity: 0.1; }
+            50% { transform: scale(1.5); opacity: 0.05; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        .pulse-ring {
+            position: absolute;
+            border-radius: 50%;
+            background-color: #467FF7;
+            animation: bluetooth-pulse 3s infinite cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .pulse-ring-delayed {
+            animation-delay: 1.5s;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-dim": "#d8dadd",
+                        "inverse-on-surface": "#eff1f4",
+                        "tertiary": "#795600",
+                        "tertiary-fixed-dim": "#ffba20",
+                        "primary-container": "#316ee6",
+                        "secondary-fixed-dim": "#c3c6d1",
+                        "on-tertiary-fixed-variant": "#5e4200",
+                        "surface-container-lowest": "#ffffff",
+                        "on-surface-variant": "#424654",
+                        "outline-variant": "#c3c6d6",
+                        "on-background": "#191c1e",
+                        "on-tertiary-fixed": "#271900",
+                        "surface": "#f7f9fc",
+                        "inverse-surface": "#2d3133",
+                        "surface-container-low": "#f2f4f7",
+                        "surface-container-high": "#e6e8eb",
+                        "surface-variant": "#e0e3e6",
+                        "background": "#f7f9fc",
+                        "error-container": "#ffdad6",
+                        "on-secondary-fixed": "#181c23",
+                        "primary-fixed-dim": "#b1c5ff",
+                        "on-primary-fixed": "#001946",
+                        "on-primary-container": "#fefcff",
+                        "on-primary": "#ffffff",
+                        "tertiary-container": "#986d00",
+                        "on-tertiary-container": "#fffbff",
+                        "primary-fixed": "#dae2ff",
+                        "secondary": "#5b5e68",
+                        "tertiary-fixed": "#ffdea8",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface-container-highest": "#e0e3e6",
+                        "on-surface": "#191c1e",
+                        "surface-tint": "#0257ce",
+                        "on-tertiary": "#ffffff",
+                        "surface-container": "#eceef1",
+                        "on-secondary-fixed-variant": "#434750",
+                        "surface-bright": "#f7f9fc",
+                        "outline": "#737785",
+                        "on-secondary-container": "#5f636c",
+                        "secondary-container": "#dcdfea",
+                        "primary": "#0054ca",
+                        "inverse-primary": "#b1c5ff",
+                        "secondary-fixed": "#dfe2ed",
+                        "on-error": "#ffffff",
+                        "on-primary-fixed-variant": "#00419e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding": "24px",
+                        "gutter": "16px",
+                        "unit": "8px",
+                        "touch-target-min": "48px",
+                        "stack-gap": "12px"
+                    },
+                    "fontFamily": {
+                        "label-sm": ["JetBrains Mono"],
+                        "display-lg": ["Inter"],
+                        "headline-sm": ["Inter"],
+                        "title-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["JetBrains Mono"]
+                    },
+                    "fontSize": {
+                        "label-sm": ["11px", {"lineHeight": "14px", "fontWeight": "500"}],
+                        "display-lg": ["44px", {"lineHeight": "52px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "headline-sm": ["22px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "title-lg": ["18px", {"lineHeight": "24px", "fontWeight": "600"}],
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-md": ["28px", {"lineHeight": "36px", "fontWeight": "600"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col items-center">
+<!-- TopAppBar Mapping -->
+<header class="bg-surface dark:bg-surface-container-low flex justify-between items-center w-full px-container-padding h-14 docked full-width top-0 z-50">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary dark:text-primary-fixed-dim" data-icon="print_connect">print_connect</span>
+<h1 class="text-title-lg font-title-lg font-bold text-primary dark:text-primary-fixed-dim">POS Print Hub</h1>
+</div>
+<div class="flex items-center">
+<span class="material-symbols-outlined text-primary dark:text-primary-fixed-dim" data-icon="print_status_pass">line_start_square</span>
+</div>
+</header>
+<!-- Main Content Canvas (Focused Onboarding Journey - BottomNavBar Suppressed) -->
+<main class="flex-grow flex flex-col items-center justify-center w-full max-w-md px-container-padding py-12">
+<!-- Illustration / Icon Area -->
+<div class="relative w-full aspect-square flex items-center justify-center mb-10 overflow-visible">
+<!-- Animated Background Rings -->
+<div class="pulse-ring w-48 h-48"></div>
+<div class="pulse-ring pulse-ring-delayed w-48 h-48"></div>
+<!-- Icon Container -->
+<div class="z-10 bg-surface-container-lowest border border-outline-variant shadow-lg rounded-full p-8 flex items-center justify-center transform transition-transform hover:scale-105 duration-300">
+<span class="material-symbols-outlined text-primary text-[80px]" data-icon="bluetooth" data-weight="fill" style="font-variation-settings: 'FILL' 1;">bluetooth</span>
+</div>
+<!-- Terminal Graphic Placeholder -->
+<div class="absolute top-4 right-4 w-16 h-16 bg-surface-container shadow-sm border border-outline-variant rounded-xl flex items-center justify-center opacity-40">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="settings_remote">settings_remote</span>
+</div>
+<div class="absolute bottom-8 left-4 w-20 h-20 bg-surface-container shadow-sm border border-outline-variant rounded-xl flex items-center justify-center opacity-40">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="print">print</span>
+</div>
+</div>
+<!-- Typography Cluster -->
+<div class="text-center space-y-4 mb-12">
+<h2 class="text-headline-md font-headline-md text-on-surface tracking-tight">Enable Bluetooth</h2>
+<p class="text-body-lg font-body-lg text-on-surface-variant px-4">
+                To discover and connect to nearby POS terminals and industrial printers, we need your permission to access Bluetooth.
+            </p>
+</div>
+<!-- Info Card -->
+<div class="w-full bg-surface-container-low border border-outline-variant rounded-xl p-5 mb-10 flex items-start gap-4">
+<span class="material-symbols-outlined text-primary-container mt-1" data-icon="info">info</span>
+<div>
+<h4 class="text-title-lg font-title-lg text-on-surface mb-1">Secure Connection</h4>
+<p class="text-body-md font-body-md text-on-surface-variant">
+                    We only use Bluetooth to transmit print data and verify terminal status. No location or personal data is tracked.
+                </p>
+</div>
+</div>
+<!-- Actions -->
+<div class="w-full flex flex-col gap-3">
+<button class="bg-[#467FF7] text-white font-semibold text-[18px] h-14 rounded-xl shadow-md hover:brightness-110 active:scale-95 transition-all w-full flex items-center justify-center gap-2">
+                Allow Access
+                <span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</button>
+<button class="text-on-surface-variant font-semibold text-body-lg h-12 rounded-xl hover:bg-surface-variant transition-colors w-full">
+                Not Now
+            </button>
+</div>
+</main>
+<!-- Visual Footer Accent -->
+<footer class="w-full py-8 px-container-padding flex justify-center opacity-50">
+<div class="flex items-center gap-2 text-label-md font-label-md uppercase tracking-widest text-on-surface-variant">
+<span class="material-symbols-outlined text-sm" data-icon="security">security</span>
+            Hardware Encryption Active
+        </div>
+</footer>
+<!-- Interactive Layer -->
+<script>
+        // Simple click handler for visual feedback on buttons
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const label = this.innerText.trim();
+                console.log(`User clicked: ${label}`);
+                
+                // Add a quick ripple effect or state change logic if needed for prototype
+                if (label === 'Allow Access') {
+                    this.innerHTML = `<span class="material-symbols-outlined animate-spin" data-icon="progress_activity">progress_activity</span> Requesting...`;
+                    setTimeout(() => {
+                        this.innerHTML = `Allow Access <span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>`;
+                    }, 2000);
+                }
+            });
+        });
+
+        // Suppression Logic: BottomNavBar is excluded because this is a focused Task/Onboarding screen.
+        // Casing Integrity: Labels match the JSON and prompt exactly.
+    </script>
+</body></html>

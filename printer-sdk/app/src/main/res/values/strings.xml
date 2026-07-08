@@ -1,0 +1,7 @@
+<resources>
+    <!-- App name — displayed on the launcher and Home screen title -->
+    <string name="app_name">Habiba Printer SDK</string>
+
+    <!-- Home screen -->
+    <string name="home_connect_printer">Connect Printer</string>
+</resources>
