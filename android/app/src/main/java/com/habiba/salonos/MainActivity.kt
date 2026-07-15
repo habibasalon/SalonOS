@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.habiba.salonos.core.navigation.AppNavGraph
-import com.habiba.salonos.core.ui.theme.HabibaPrinterSDKTheme
+import com.habiba.salonos.shared.navigation.AppNavGraph
+import com.habiba.salonos.shared.ui.theme.SalonOSTheme
 
 /**
  * The single Activity that hosts the entire Compose UI.
@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HabibaPrinterSDKTheme {
+            SalonOSTheme {
                 AppNavGraph()
             }
         }

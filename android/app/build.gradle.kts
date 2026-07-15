@@ -1,7 +1,11 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
 }
 
 android {
@@ -14,6 +18,18 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0-alpha.1" // Clean semantic versioning
+        
+        val localProperties = Properties()
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localProperties.load(FileInputStream(localPropertiesFile))
+        }
+        
+        val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: "PLACEHOLDER_URL"
+        val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY") ?: "PLACEHOLDER_KEY"
+
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
 
     // 1. Defined the signing config profile using your freshly generated JKS
@@ -50,7 +66,7 @@ android {
     buildFeatures {
       compose = true
       aidl = false
-      buildConfig = false
+      buildConfig = true
       shaders = false
     }
 
@@ -59,6 +75,10 @@ android {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
     }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {
@@ -74,6 +94,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.work.runtime.ktx)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -104,4 +125,21 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+  
+  // Room
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
+  
+  // Supabase
+  implementation(platform(libs.supabase.bom))
+  implementation(libs.supabase.gotrue)
+  implementation(libs.supabase.postgrest)
+  
+  // Ktor
+  implementation(libs.ktor.client.core)
+  implementation(libs.ktor.client.cio)
+
+  // Serialization
+  implementation(libs.kotlinx.serialization.json)
 }
