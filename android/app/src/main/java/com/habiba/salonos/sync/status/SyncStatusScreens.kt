@@ -19,11 +19,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.habiba.salonos.sync.conflict.SyncConflict
 import java.util.UUID
@@ -39,6 +46,10 @@ fun SyncStatusScreen(
     SyncScaffold("Sync Status", onBack) {
         Text(state.state, style = MaterialTheme.typography.headlineSmall)
         Text("Pending mutations: ${state.pendingCount}")
+        Text("Pending appointments: ${state.pendingAppointments}")
+        Text("Pending invoices: ${state.pendingInvoices}")
+        Text("Pending payments: ${state.pendingPayments}")
+        Text("Financial manual review: ${state.financialManualReviewCount}")
         Text("Conflicts: ${state.conflictCount}")
         Text("Last successful sync: ${state.lastSuccessfulSync ?: "Never"}")
         state.safeMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -49,10 +60,67 @@ fun SyncStatusScreen(
 }
 
 @Composable
-fun CloudAccountScreen(status: String, onBack: () -> Unit) {
+fun CloudAccountScreen(
+    state: CloudAccountUiState,
+    onEmailChanged: (String) -> Unit,
+    onPasswordChanged: (String) -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onTestConnection: () -> Unit,
+    onBack: () -> Unit
+) {
+    var showPassword by remember { mutableStateOf(false) }
     SyncScaffold("Cloud Account", onBack) {
-        Text(status, style = MaterialTheme.typography.titleLarge)
-        Text("Use a dedicated non-production Supabase owner account for Phase 21.1 proof.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(state.status, style = MaterialTheme.typography.titleLarge)
+        state.safeMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        OutlinedTextField(
+            value = state.email,
+            onValueChange = onEmailChanged,
+            label = { Text("Owner email") },
+            enabled = !state.isBusy,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = state.password,
+            onValueChange = onPasswordChanged,
+            label = { Text("Password") },
+            enabled = !state.isBusy,
+            singleLine = true,
+            visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "Hide" else "Show")
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = onSignIn,
+            enabled = !state.isBusy && state.email.isNotBlank() && state.password.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (state.isBusy) "Signing in" else "Sign In")
+        }
+        OutlinedButton(
+            onClick = onSignOut,
+            enabled = !state.isBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Sign Out")
+        }
+        if (state.showDebugConnectionTest) {
+            OutlinedButton(
+                onClick = onTestConnection,
+                enabled = !state.isBusy && !state.isTestingConnection,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (state.isTestingConnection) "Testing Cloud Connection" else "Test Cloud Connection")
+            }
+            state.diagnosticText?.let {
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

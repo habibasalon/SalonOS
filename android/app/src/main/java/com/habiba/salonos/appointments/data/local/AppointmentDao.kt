@@ -22,6 +22,10 @@ interface AppointmentDao {
     fun observeById(id: UUID): Flow<AppointmentWithDetails?>
 
     @Transaction
+    @Query("SELECT * FROM appointments WHERE id = :id")
+    fun getById(id: UUID): AppointmentWithDetails?
+
+    @Transaction
     @Query("SELECT * FROM appointments WHERE date = :date AND status != 'Deleted' ORDER BY startTime ASC")
     fun observeByDate(date: LocalDate): Flow<List<AppointmentWithDetails>>
     
@@ -56,9 +60,15 @@ interface AppointmentDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertAppointment(appointment: AppointmentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertAppointmentFromRemote(appointment: AppointmentEntity)
     
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertServices(services: List<AppointmentServiceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertTimelineFromRemote(timeline: List<AppointmentTimelineEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertStaff(staff: List<AppointmentStaffEntity>)
@@ -95,6 +105,19 @@ interface AppointmentDao {
     
     @Query("DELETE FROM appointment_timeline WHERE appointmentId = :appointmentId")
     fun deleteTimelineByAppointment(appointmentId: UUID)
+
+    @Transaction
+    fun upsertRemoteAggregate(
+        appointment: AppointmentEntity,
+        services: List<AppointmentServiceEntity>,
+        timeline: List<AppointmentTimelineEntity>
+    ) {
+        upsertAppointmentFromRemote(appointment)
+        deleteServicesByAppointment(appointment.id)
+        insertServices(services)
+        deleteTimelineByAppointment(appointment.id)
+        upsertTimelineFromRemote(timeline)
+    }
     
     @Query("DELETE FROM appointment_reminders WHERE appointmentId = :appointmentId")
     fun deleteRemindersByAppointment(appointmentId: UUID)

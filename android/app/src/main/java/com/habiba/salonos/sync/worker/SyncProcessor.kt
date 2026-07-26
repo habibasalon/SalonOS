@@ -10,6 +10,11 @@ class SyncProcessor(
     private val retryPolicy: SyncRetryPolicy = SyncRetryPolicy()
 ) {
     suspend fun processDueMutations(batchSize: Int = 25, now: LocalDateTime = LocalDateTime.now()): SyncProcessorResult {
+        val recoveredStaleProcessing = syncDao.recoverStaleProcessing(
+            now = now,
+            olderThan = now.minusMinutes(STALE_PROCESSING_MINUTES),
+            message = "Recovered abandoned processing mutation after app restart"
+        )
         val due = syncDao.pendingDueMutations(now, batchSize)
         var pushed = 0
         var retried = 0
@@ -19,6 +24,11 @@ class SyncProcessor(
         val handledDependencyKeys = mutableSetOf<String>()
 
         due.forEach { entity ->
+            if (syncDao.unresolvedConflictCountForEntity(entity.entityType, entity.entityId) > 0) {
+                skippedForDependency += 1
+                return@forEach
+            }
+
             val dependencyKey = entity.dependencyKey
             if (dependencyKey != null && (dependencyKey in handledDependencyKeys || syncDao.oldestUnfinishedDependency(dependencyKey)?.id != entity.id)) {
                 skippedForDependency += 1
@@ -76,8 +86,13 @@ class SyncProcessor(
             retried = retried,
             permanentFailures = permanentFailures,
             conflicts = conflicts,
-            skippedForDependency = skippedForDependency
+            skippedForDependency = skippedForDependency,
+            recoveredStaleProcessing = recoveredStaleProcessing
         )
+    }
+
+    private companion object {
+        const val STALE_PROCESSING_MINUTES = 15L
     }
 }
 
@@ -87,5 +102,6 @@ data class SyncProcessorResult(
     val retried: Int,
     val permanentFailures: Int,
     val conflicts: Int,
-    val skippedForDependency: Int
+    val skippedForDependency: Int,
+    val recoveredStaleProcessing: Int = 0
 )

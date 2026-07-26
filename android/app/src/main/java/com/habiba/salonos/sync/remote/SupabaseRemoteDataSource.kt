@@ -2,6 +2,7 @@ package com.habiba.salonos.sync.remote
 
 import com.habiba.salonos.shared.supabase.SupabaseConfig
 import com.habiba.salonos.sync.domain.SyncMutation
+import com.habiba.salonos.sync.worker.RemoteChildRowsRequest
 import com.habiba.salonos.sync.worker.RemoteChangeRequest
 import com.habiba.salonos.sync.worker.RemoteChangeResult
 import com.habiba.salonos.sync.worker.SyncPushResult
@@ -53,7 +54,38 @@ class SupabaseRemoteDataSource(
                 table = request.entityType.toRemoteTableName(),
                 organizationId = request.organizationId,
                 branchId = request.branchId,
-                updatedAfterIso = request.lastPulledAt,
+                updatedAfterIso = request.cursorToken.cursorUpdatedAt() ?: request.lastPulledAt,
+                updatedAfterId = request.cursorToken.cursorId(),
+                accessToken = token,
+                limit = request.limit
+            )
+            if (response.status != HttpStatusCode.OK) {
+                return classifyPullFailure(response.status)
+            }
+            val body = response.body<String>()
+            val rows = (json.parseToJsonElement(body) as? JsonArray).orEmpty().map { it.toString() }
+            RemoteChangeResult.Page(rows = rows, nextCursorToken = rows.lastOrNull()?.remoteCursorToken(), lastRemoteVersion = rows.lastOrNull()?.remoteVersion())
+        } catch (error: ClientRequestException) {
+            classifyPullFailure(error.response.status)
+        } catch (error: Throwable) {
+            RemoteChangeResult.RetryableError("Network is unavailable. Pull sync will retry later.", "NETWORK_UNAVAILABLE")
+        }
+    }
+
+    override suspend fun fetchRemoteChildRows(request: RemoteChildRowsRequest): RemoteChangeResult {
+        if (!SupabaseConfig.isConfigured) {
+            return RemoteChangeResult.RetryableError("Supabase is not configured on this device", "SUPABASE_NOT_CONFIGURED")
+        }
+        val token = authRepository.currentAccessToken()
+            ?: return RemoteChangeResult.AuthenticationRequired()
+
+        return try {
+            val response = syncApi.fetchChildRows(
+                table = request.table,
+                organizationId = request.organizationId,
+                branchId = request.branchId,
+                parentColumn = request.parentColumn,
+                parentId = request.parentId,
                 accessToken = token,
                 limit = request.limit
             )
@@ -76,7 +108,14 @@ class SupabaseRemoteDataSource(
             HttpStatusCode.Conflict -> SyncPushResult.Conflict("Remote version conflict", response.body<String>().remoteVersion())
             HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> SyncPushResult.AuthenticationRequired()
             HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity -> {
-                SyncPushResult.PermanentError("Cloud rejected the sync payload", "REMOTE_VALIDATION_${response.status.value}")
+                val safeCode = response.safeFinancialErrorCode()
+                when (safeCode) {
+                    "FINALIZED_INVOICE_CONFLICT" -> SyncPushResult.PermanentError("Finalized invoice requires manual review", safeCode)
+                    "PAYMENT_IDEMPOTENCY_MISMATCH" -> SyncPushResult.PermanentError("Payment idempotency mismatch requires manual review", safeCode)
+                    "PAYMENT_EXCEEDS_OUTSTANDING" -> SyncPushResult.PermanentError("Payment exceeds outstanding invoice balance", safeCode)
+                    "FINANCIAL_MANUAL_REVIEW" -> SyncPushResult.PermanentError("Financial sync requires manual review", safeCode)
+                    else -> SyncPushResult.PermanentError("Cloud rejected the sync payload", safeCode ?: "REMOTE_VALIDATION_${response.status.value}")
+                }
             }
             else -> {
                 if (response.status.value in 500..599) {
@@ -107,6 +146,37 @@ class SupabaseRemoteDataSource(
         return when (parsed) {
             is JsonObject -> (parsed["version"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
             is JsonArray -> (parsed.lastOrNull() as? JsonObject)?.let { (it["version"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() }
+            else -> null
+        }
+    }
+
+    private fun String.remoteCursorToken(): String? {
+        val parsed = runCatching { json.parseToJsonElement(this) as? JsonObject }.getOrNull() ?: return null
+        val updatedAt = (parsed["updated_at"] as? JsonPrimitive)?.contentOrNull ?: return null
+        val id = (parsed["id"] as? JsonPrimitive)?.contentOrNull ?: return null
+        val version = (parsed["version"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        return listOf(updatedAt, id, version).joinToString("|")
+    }
+
+    private fun String?.cursorUpdatedAt(): String? = this
+        ?.takeIf { it.contains("|") }
+        ?.substringBefore("|")
+        ?.takeIf { it.isNotBlank() }
+
+    private fun String?.cursorId(): String? = this
+        ?.takeIf { it.contains("|") }
+        ?.substringAfter("|")
+        ?.substringBefore("|")
+        ?.takeIf { it.isNotBlank() }
+
+    private suspend fun HttpResponse.safeFinancialErrorCode(): String? {
+        val body = runCatching { body<String>() }.getOrNull().orEmpty()
+        return when {
+            "FINALIZED_INVOICE_CONFLICT" in body -> "FINALIZED_INVOICE_CONFLICT"
+            "PAYMENT_IDEMPOTENCY_MISMATCH" in body -> "PAYMENT_IDEMPOTENCY_MISMATCH"
+            "PAYMENT_EXCEEDS_OUTSTANDING" in body -> "PAYMENT_EXCEEDS_OUTSTANDING"
+            "FINANCIAL_MANUAL_REVIEW" in body -> "FINANCIAL_MANUAL_REVIEW"
+            "RLS_DENIED" in body -> "RLS_DENIED"
             else -> null
         }
     }

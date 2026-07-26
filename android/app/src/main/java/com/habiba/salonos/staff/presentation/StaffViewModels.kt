@@ -2,7 +2,6 @@ package com.habiba.salonos.staff.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.habiba.salonos.shared.di.LocalAppIdentity
 import com.habiba.salonos.shared.presentation.UserFacingErrors
 import com.habiba.salonos.staff.domain.model.Permission
 import com.habiba.salonos.staff.domain.model.Role
@@ -14,6 +13,7 @@ import com.habiba.salonos.staff.domain.permission.DefaultRoleTemplates
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.staff.domain.validation.StaffValidator
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -122,7 +122,10 @@ data class EditStaffUiState(
     val canSave: Boolean get() = firstName.isNotBlank() && employeeNumber.isNotBlank() && roleId != null && !isSaving
 }
 
-class EditStaffViewModel(private val repository: StaffRepository) : ViewModel() {
+class EditStaffViewModel(
+    private val repository: StaffRepository,
+    private val syncContextProvider: SyncContextProvider
+) : ViewModel() {
     private val form = MutableStateFlow(EditStaffUiState())
     val uiState = combine(repository.observeRoles(), form) { roles, current ->
         current.copy(roles = roles, roleId = current.roleId ?: roles.firstOrNull()?.id)
@@ -144,12 +147,13 @@ class EditStaffViewModel(private val repository: StaffRepository) : ViewModel() 
         form.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
             try {
+                val context = syncContextProvider.currentContextOrNull() ?: error("TENANT_SELECTION_REQUIRED")
                 val now = LocalDateTime.now()
                 val staffId = UUID.randomUUID()
                 val staff = StaffMember(
                     id = staffId,
-                    organizationId = LocalAppIdentity.organizationId,
-                    branchId = LocalAppIdentity.branchId,
+                    organizationId = context.organizationId,
+                    branchId = UUID.fromString(context.branchId),
                     employeeNumber = state.employeeNumber.trim(),
                     firstName = state.firstName.trim(),
                     lastName = state.lastName.trim(),
@@ -194,7 +198,10 @@ data class RoleListUiState(
     val error: String? = null
 )
 
-class RoleListViewModel(private val repository: StaffRepository) : ViewModel() {
+class RoleListViewModel(
+    private val repository: StaffRepository,
+    private val syncContextProvider: SyncContextProvider
+) : ViewModel() {
     private val local = MutableStateFlow(RoleListUiState())
     val uiState = combine(repository.observeRoles(), local) { roles, current ->
         current.copy(roles = roles, isLoading = false)
@@ -204,14 +211,16 @@ class RoleListViewModel(private val repository: StaffRepository) : ViewModel() {
         local.update { it.copy(isSeeding = true, error = null) }
         viewModelScope.launch {
             try {
+                val context = syncContextProvider.currentContextOrNull() ?: error("TENANT_SELECTION_REQUIRED")
                 val existing = uiState.value.roles.map { it.type }.toSet()
                 val now = LocalDateTime.now()
+                val branchId = UUID.fromString(context.branchId)
                 RoleType.entries.filterNot { it in existing }.forEach { type ->
                     repository.createRole(
                         Role(
                             id = UUID.randomUUID(),
-                            organizationId = LocalAppIdentity.organizationId,
-                            branchId = LocalAppIdentity.branchId,
+                            organizationId = context.organizationId,
+                            branchId = branchId,
                             name = type.name.lowercase().replaceFirstChar { it.uppercase() },
                             description = "Default ${type.name.lowercase()} permissions",
                             type = type,

@@ -1,10 +1,19 @@
 package com.habiba.salonos.invoices.data.local.repository
 
+import androidx.room.withTransaction
 import com.habiba.salonos.invoices.data.local.dao.InvoiceDao
 import com.habiba.salonos.invoices.data.local.mapper.toDomainModel
 import com.habiba.salonos.invoices.data.local.mapper.toEntity
 import com.habiba.salonos.invoices.domain.model.InvoiceAggregate
 import com.habiba.salonos.invoices.domain.repository.InvoiceRepository
+import com.habiba.salonos.invoices.sync.InvoiceSyncPayloads
+import com.habiba.salonos.shared.database.SalonDatabase
+import com.habiba.salonos.sync.domain.SyncEntityType
+import com.habiba.salonos.sync.domain.SyncOperation
+import com.habiba.salonos.sync.domain.SyncPriority
+import com.habiba.salonos.sync.repository.SyncContextProvider
+import com.habiba.salonos.sync.repository.SyncRepository
+import com.habiba.salonos.sync.serializer.SyncPayloadSerializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -16,7 +25,11 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 class OfflineFirstInvoiceRepository(
-    private val invoiceDao: InvoiceDao
+    private val database: SalonDatabase,
+    private val invoiceDao: InvoiceDao,
+    private val syncRepository: SyncRepository,
+    private val syncContextProvider: SyncContextProvider,
+    private val payloadSerializer: SyncPayloadSerializer = SyncPayloadSerializer()
 ) : InvoiceRepository {
 
     override fun observeInvoice(id: UUID): Flow<InvoiceAggregate?> {
@@ -101,14 +114,41 @@ class OfflineFirstInvoiceRepository(
         val historyEntities = aggregate.history.map { it.toEntity() }
 
         withContext(Dispatchers.IO) {
-            invoiceDao.insertAggregate(invoiceEntity, itemEntities, discountEntities, taxEntities, historyEntities)
+            database.withTransaction {
+                invoiceDao.insertAggregate(invoiceEntity, itemEntities, discountEntities, taxEntities, historyEntities)
+                enqueueInvoice(aggregate, SyncOperation.CREATE)
+            }
         }
     }
 
     override suspend fun softDeleteInvoice(id: UUID) {
         val deletedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
         withContext(Dispatchers.IO) {
-            invoiceDao.softDeleteInvoice(id, deletedAt)
+            database.withTransaction {
+                val existing = invoiceDao.getInvoice(id)
+                invoiceDao.softDeleteInvoice(id, deletedAt)
+                if (existing != null) {
+                    val deletedAtTime = LocalDateTime.parse(deletedAt, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    val entityVersion = deletedAtTime.toVersion()
+                    val context = syncContextProvider.selectedContextOrNull(existing.branchId.toString()) ?: return@withTransaction
+                    syncRepository.enqueueMutation(
+                        entityType = SyncEntityType.INVOICE,
+                        entityId = id.toString(),
+                        operation = SyncOperation.DELETE,
+                        priority = SyncPriority.HIGH,
+                        payloadJson = payloadSerializer.tombstonePayload(
+                            entityId = id.toString(),
+                            entityType = SyncEntityType.INVOICE,
+                            branchId = existing.branchId.toString(),
+                            organizationId = context.organizationId,
+                            deletedAt = deletedAtTime,
+                            entityVersion = entityVersion
+                        ),
+                        context = context,
+                        entityVersion = entityVersion
+                    )
+                }
+            }
         }
     }
 
@@ -117,4 +157,27 @@ class OfflineFirstInvoiceRepository(
             invoiceDao.getPendingInvoicesCountForCustomer(customerId)
         }
     }
+
+    private suspend fun enqueueInvoice(aggregate: InvoiceAggregate, operation: SyncOperation) {
+        val invoice = aggregate.invoice
+        val entityVersion = invoice.updatedAt.toVersion()
+        val context = syncContextProvider.selectedContextOrNull(invoice.branchId.toString()) ?: return
+        syncRepository.enqueueMutation(
+            entityType = SyncEntityType.INVOICE,
+            entityId = invoice.id.toString(),
+            operation = operation,
+            priority = SyncPriority.HIGH,
+            payloadJson = InvoiceSyncPayloads.aggregatePayload(
+                aggregate = aggregate,
+                operation = operation,
+                organizationId = context.organizationId,
+                entityVersion = entityVersion
+            ),
+            context = context,
+            dependencyKey = "invoice:${invoice.id}",
+            entityVersion = entityVersion
+        )
+    }
+
+    private fun LocalDateTime.toVersion(): Long = toInstant(ZoneOffset.UTC).toEpochMilli().coerceAtLeast(1L)
 }

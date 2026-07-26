@@ -17,6 +17,7 @@ import com.habiba.salonos.staff.domain.permission.requireOrAllowDevelopment
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.settings.domain.repository.SettingsRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.*
@@ -31,7 +32,8 @@ data class AppointmentMvpUiState(
 )
 
 class AppointmentMvpViewModel(private val appointments: AppointmentRepository, customers: CustomerRepository,
-    catalog: CatalogRepository, private val staffRepository: StaffRepository? = null, private val settingsRepository: SettingsRepository? = null) : ViewModel() {
+    catalog: CatalogRepository, private val staffRepository: StaffRepository? = null, private val settingsRepository: SettingsRepository? = null,
+    private val syncContextProvider: SyncContextProvider? = null) : ViewModel() {
     private val form = MutableStateFlow(AppointmentMvpUiState())
     private val validator = AppointmentValidationEngine(listOf(DoubleBookingRule(appointments)))
     val uiState = combine(appointments.observeToday(), customers.observeAll(), catalog.observeServices(), form) { today, customerRows, services, current ->
@@ -54,7 +56,13 @@ class AppointmentMvpViewModel(private val appointments: AppointmentRepository, c
         if (error != null) { form.update { it.copy(error = error) }; return }
         form.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            val branchSettings = settingsRepository?.currentBranchSettings(LocalAppIdentity.branchId)
+            val context = syncContextProvider?.currentContextOrNull()
+            if (context == null) {
+                form.update { it.copy(isSaving = false, error = "TENANT_SELECTION_REQUIRED") }
+                return@launch
+            }
+            val branchId = UUID.fromString(context.branchId)
+            val branchSettings = settingsRepository?.currentBranchSettings(branchId)
             if (date!!.isBefore(LocalDate.now()) && branchSettings?.appointmentSettings?.allowPastAppointments == false) {
                 form.update { it.copy(isSaving = false, error = "Past appointments are disabled") }
                 return@launch
@@ -63,7 +71,7 @@ class AppointmentMvpViewModel(private val appointments: AppointmentRepository, c
             val duration = service!!.durationMinutes ?: branchSettings?.appointmentSettings?.defaultAppointmentDurationMinutes ?: 60
             val appointment = Appointment(
                 id = id, appointmentNumber = "APT-${System.currentTimeMillis()}", customerId = customer!!,
-                branchId = LocalAppIdentity.branchId, resourceId = null, employeeId = LocalAppIdentity.employeeId,
+                branchId = branchId, resourceId = null, employeeId = LocalAppIdentity.employeeId,
                 date = date, startTime = start!!, endTime = start.plusMinutes(duration.toLong()), durationMinutes = duration,
                 status = AppointmentStatus.SCHEDULED, source = BookingSource.WalkIn, colorLabel = AppointmentColor.Default,
                 isWalkIn = false, parentAppointmentId = null, recurrenceRule = null, checkedInAt = null, startedAt = null,

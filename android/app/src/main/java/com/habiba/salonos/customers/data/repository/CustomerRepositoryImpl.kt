@@ -55,7 +55,7 @@ class CustomerRepositoryImpl(
         database.withTransaction {
             val entity = customer.toEntity()
             customerDao.insert(entity)
-            val context = syncContextProvider.forBranch(entity.branchId.toString())
+            val context = syncContextProvider.selectedContextOrNull(entity.branchId.toString()) ?: return@withTransaction
             syncRepository.enqueueMutation(
                 entityType = SyncEntityType.CUSTOMER,
                 entityId = entity.id.toString(),
@@ -78,7 +78,7 @@ class CustomerRepositoryImpl(
         database.withTransaction {
             val entity = customer.toEntity()
             customerDao.update(entity)
-            val context = syncContextProvider.forBranch(entity.branchId.toString())
+            val context = syncContextProvider.selectedContextOrNull(entity.branchId.toString()) ?: return@withTransaction
             syncRepository.enqueueMutation(
                 entityType = SyncEntityType.CUSTOMER,
                 entityId = entity.id.toString(),
@@ -104,7 +104,7 @@ class CustomerRepositoryImpl(
                 "Cannot soft-delete customer $id because it does not exist locally"
             }
             customerDao.softDelete(id, deletedAtTime)
-            val context = syncContextProvider.forBranch(existing.branchId.toString())
+            val context = syncContextProvider.selectedContextOrNull(existing.branchId.toString()) ?: return@withTransaction
             syncRepository.enqueueMutation(
                 entityType = SyncEntityType.CUSTOMER,
                 entityId = id.toString(),

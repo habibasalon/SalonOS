@@ -41,14 +41,15 @@ class CreatePaymentViewModel(private val invoiceId: UUID, invoices: InvoiceRepos
         if (result is PaymentPostingResult.Rejected) { form.update { it.copy(error = result.reason) }; return }
         val now = System.currentTimeMillis(); val paidToDate = invoice.paidAmount + amount; val remaining = invoice.remainingAmount - amount
         val nextStatus = if (remaining.isZero()) com.habiba.salonos.invoices.domain.model.InvoiceStatus.PAID else com.habiba.salonos.invoices.domain.model.InvoiceStatus.PARTIALLY_PAID
+        val branchId = invoice.branchId.toString()
         val aggregate = PaymentAggregate(
-            payment = Payment(paymentId, "PAY-$now", invoiceId.toString(), invoice.customerId?.toString(), LocalAppIdentity.branchId.toString(), amount,
+            payment = Payment(paymentId, "PAY-$now", invoiceId.toString(), invoice.customerId?.toString(), branchId, amount,
                 amount.currency, 10_000, now, null, PaymentStatus.CAPTURED, paymentId, createdAt = now, updatedAt = now,
                 syncState = SyncStatus.PENDING, version = 1, createdBy = LocalAppIdentity.employeeId.toString(), updatedBy = LocalAppIdentity.employeeId.toString(), deviceId = LocalAppIdentity.deviceId),
             splits = listOf(split),
             history = listOf(PaymentHistory(UUID.randomUUID().toString(), paymentId, "status", null, PaymentStatus.CAPTURED.name, now,
-                LocalAppIdentity.employeeId.toString(), LocalAppIdentity.deviceId, LocalAppIdentity.branchId.toString(), SyncStatus.PENDING, 1)),
-            transactionLedger = listOf(TransactionLedger(UUID.randomUUID().toString(), LocalAppIdentity.branchId.toString(), EntityType.PAYMENT,
+                LocalAppIdentity.employeeId.toString(), LocalAppIdentity.deviceId, branchId, SyncStatus.PENDING, 1)),
+            transactionLedger = listOf(TransactionLedger(UUID.randomUUID().toString(), branchId, EntityType.PAYMENT,
                 paymentId, TransactionType.CREDIT, amount, now, LocalAppIdentity.employeeId.toString(), LocalAppIdentity.deviceId, SyncStatus.PENDING, 1)),
         )
         form.update { it.copy(isSaving = true, error = null) }

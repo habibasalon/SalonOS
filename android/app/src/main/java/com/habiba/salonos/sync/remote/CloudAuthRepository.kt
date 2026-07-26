@@ -2,11 +2,17 @@ package com.habiba.salonos.sync.remote
 
 import android.content.Context
 import com.habiba.salonos.shared.supabase.SupabaseClientProvider
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.ServerResponseException
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 interface SupabaseAuthRepository {
     suspend fun currentAccessToken(): String?
@@ -38,7 +44,7 @@ class SupabaseAuthDataSource(
             }
             restoreAccessToken()
         }.getOrElse {
-            CloudAuthResult.Error("Cloud login failed.")
+            CloudAuthResult.Error(it.toSafeCloudAuthMessage())
         }
     }
 
@@ -69,5 +75,19 @@ class SupabaseAuthDataSource(
             runCatching { supabaseClient.auth.signOut() }
             runCatching { supabaseClient.auth.clearSession() }
         }
+    }
+
+    private fun Throwable.toSafeCloudAuthMessage(): String = when (this) {
+        is UnknownHostException,
+        is SocketTimeoutException,
+        is ConnectException,
+        is SSLException -> "Cannot reach cloud service"
+        is ClientRequestException -> when (response.status.value) {
+            400, 401, 403 -> "Cloud credentials rejected"
+            in 500..599 -> "Cloud service returned HTTP ${response.status.value}"
+            else -> "Cloud login failed with HTTP ${response.status.value}"
+        }
+        is ServerResponseException -> "Cloud service returned HTTP ${response.status.value}"
+        else -> "Cloud login failed."
     }
 }

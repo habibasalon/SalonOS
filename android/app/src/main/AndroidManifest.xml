@@ -20,6 +20,7 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Declare that we use Bluetooth hardware but it is not strictly required -->
     <uses-feature

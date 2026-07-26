@@ -24,9 +24,10 @@ import com.habiba.salonos.staff.data.repository.OfflineFirstStaffRepository
 import com.habiba.salonos.staff.domain.permission.PermissionEngine
 import com.habiba.salonos.sync.InMemorySyncQueue
 import com.habiba.salonos.sync.repository.RoomSyncRepository
-import com.habiba.salonos.sync.repository.StaticSyncContextProvider
 import com.habiba.salonos.sync.remote.SupabaseAuthDataSource
 import com.habiba.salonos.sync.status.SyncStatusRepository
+import com.habiba.salonos.sync.tenant.CloudTenantContextRepository
+import com.habiba.salonos.sync.tenant.CloudTenantContextStore
 
 class AppContainer(private val context: Context) {
     private val bluetoothManager by lazy { ClassicBluetoothManager(context.applicationContext) }
@@ -55,10 +56,22 @@ class AppContainer(private val context: Context) {
     val settingsDao by lazy { database.settingsDao() }
     val syncQueue by lazy { InMemorySyncQueue() }
     val syncRepository by lazy { RoomSyncRepository(syncDao) }
-    val syncContextProvider by lazy { StaticSyncContextProvider() }
+    val cloudTenantContextStore by lazy { CloudTenantContextStore(context.applicationContext) }
+    val cloudTenantContextRepository by lazy { CloudTenantContextRepository(cloudTenantContextStore) }
+    val syncContextProvider by lazy { cloudTenantContextStore }
     val permissionEngine by lazy { PermissionEngine() }
     val cloudAuthRepository by lazy { SupabaseAuthDataSource(context.applicationContext) }
-    val syncStatusRepository by lazy { SyncStatusRepository(context.applicationContext, syncDao) }
+    val syncStatusRepository by lazy {
+        SyncStatusRepository(
+            appContext = context.applicationContext,
+            database = database,
+            syncDao = syncDao,
+            tenantContextStore = cloudTenantContextStore,
+            syncRepository = syncRepository,
+            customerDao = customerDao,
+            catalogDao = catalogDao
+        )
+    }
 
     val customerRepository by lazy {
         CustomerRepositoryImpl(
@@ -68,9 +81,15 @@ class AppContainer(private val context: Context) {
             syncContextProvider = syncContextProvider
         )
     }
-    val appointmentRepository by lazy { OfflineFirstAppointmentRepository(appointmentDao) }
-    val invoiceRepository by lazy { OfflineFirstInvoiceRepository(invoiceDao) }
-    val paymentRepository by lazy { OfflineFirstPaymentRepository(database, paymentDao, invoiceDao) }
+    val appointmentRepository by lazy {
+        OfflineFirstAppointmentRepository(database, appointmentDao, syncRepository, syncContextProvider)
+    }
+    val invoiceRepository by lazy {
+        OfflineFirstInvoiceRepository(database, invoiceDao, syncRepository, syncContextProvider)
+    }
+    val paymentRepository by lazy {
+        OfflineFirstPaymentRepository(database, paymentDao, invoiceDao, syncRepository, syncContextProvider)
+    }
     val catalogRepository by lazy {
         OfflineFirstCatalogRepository(
             database = database,

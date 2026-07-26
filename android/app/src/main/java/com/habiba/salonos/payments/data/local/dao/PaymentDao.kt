@@ -20,11 +20,20 @@ interface PaymentDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertPayment(payment: PaymentEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertPaymentFromRemote(payment: PaymentEntity): Long
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertPaymentSplits(splits: List<PaymentSplitEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertPaymentSplitsFromRemote(splits: List<PaymentSplitEntity>)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertPaymentHistory(history: PaymentHistoryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertPaymentHistoryFromRemote(history: List<PaymentHistoryEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertCustomerBalanceLedger(ledger: CustomerBalanceLedgerEntity)
@@ -40,6 +49,9 @@ interface PaymentDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertTransactionLedger(ledger: TransactionLedgerEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertTransactionLedgerFromRemote(ledger: List<TransactionLedgerEntity>)
 
     @Query("SELECT * FROM payments WHERE id = :paymentId")
     fun observePayment(paymentId: String): Flow<PaymentEntity?>
@@ -77,6 +89,19 @@ interface PaymentDao {
         transactionLedger: TransactionLedgerEntity
     ) {
         processPaymentWithSplitsAndHistory(payment, splits, history, transactionLedger)
+    }
+
+    @Transaction
+    fun appendRemoteAggregate(
+        payment: PaymentEntity,
+        splits: List<PaymentSplitEntity>,
+        history: List<PaymentHistoryEntity>,
+        transactionLedger: List<TransactionLedgerEntity>
+    ) {
+        insertPaymentFromRemote(payment)
+        insertPaymentSplitsFromRemote(splits)
+        insertPaymentHistoryFromRemote(history)
+        insertTransactionLedgerFromRemote(transactionLedger)
     }
 
     @Transaction

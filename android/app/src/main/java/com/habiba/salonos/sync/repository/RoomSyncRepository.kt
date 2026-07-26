@@ -11,7 +11,10 @@ import com.habiba.salonos.sync.domain.SyncOperation
 import com.habiba.salonos.sync.domain.SyncPriority
 import com.habiba.salonos.sync.domain.SyncRetryPolicy
 import com.habiba.salonos.sync.domain.SyncSchema
+import com.habiba.salonos.sync.serializer.CanonicalSyncPayload
+import com.habiba.salonos.sync.serializer.CanonicalSyncPayload.stringValue
 import com.habiba.salonos.sync.serializer.SyncPayloadSerializer
+import kotlinx.serialization.json.JsonObject
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -30,6 +33,21 @@ class RoomSyncRepository(
         dependencyKey: String?,
         entityVersion: Long,
         now: LocalDateTime
+    ): EnqueueMutationResult {
+        return enqueueMutationAttempt(entityType, entityId, operation, priority, payloadJson, context, dependencyKey, entityVersion, now, 0)
+    }
+
+    private suspend fun enqueueMutationAttempt(
+        entityType: SyncEntityType,
+        entityId: String,
+        operation: SyncOperation,
+        priority: SyncPriority,
+        payloadJson: String,
+        context: SyncContext,
+        dependencyKey: String?,
+        entityVersion: Long,
+        now: LocalDateTime,
+        bumpCount: Int
     ): EnqueueMutationResult {
         payloadSerializer.requireValidMutationPayload(
             payloadJson = payloadJson,
@@ -79,8 +97,38 @@ class RoomSyncRepository(
             val existing = requireNotNull(syncDao.getMutationByIdempotencyKey(key)) {
                 "Sync mutation duplicate was detected but existing idempotency row was not found"
             }
+            if (existing.status == SyncMutationStatus.CANCELLED && bumpCount < 10) {
+                val nextVersion = existing.entityVersion + 1
+                return enqueueMutationAttempt(
+                    entityType = entityType,
+                    entityId = entityId,
+                    operation = operation,
+                    priority = priority,
+                    payloadJson = rewritePayloadVersion(payloadJson, nextVersion, now, context),
+                    context = context,
+                    dependencyKey = dependencyKey,
+                    entityVersion = nextVersion,
+                    now = now,
+                    bumpCount = bumpCount + 1
+                )
+            }
             return EnqueueMutationResult.Duplicate(existing.toDomain())
         }
         return EnqueueMutationResult.Enqueued(mutation)
+    }
+
+    private fun rewritePayloadVersion(payloadJson: String, entityVersion: Long, now: LocalDateTime, context: SyncContext): String {
+        val payload = CanonicalSyncPayload.requireValidPayload(payloadJson)
+        return CanonicalSyncPayload.encode(
+            entityType = SyncEntityType.valueOf(requireNotNull(payload.stringValue("entityType"))),
+            entityId = requireNotNull(payload.stringValue("entityId")),
+            operation = SyncOperation.UPDATE,
+            entityVersion = entityVersion,
+            organizationId = context.organizationId,
+            branchId = context.branchId,
+            updatedAt = now.toString(),
+            deletedAt = payload.stringValue("deletedAt"),
+            data = payload["data"] as? JsonObject
+        )
     }
 }

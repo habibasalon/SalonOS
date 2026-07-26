@@ -5,6 +5,8 @@ import com.habiba.salonos.sync.domain.SyncSchema
 
 interface SyncContextProvider {
     fun forBranch(branchId: String): SyncContext
+    fun selectedContextOrNull(branchId: String): SyncContext? = forBranch(branchId)
+    fun currentContextOrNull(): SyncContext? = null
 }
 
 class StaticSyncContextProvider(
@@ -17,5 +19,9 @@ class StaticSyncContextProvider(
             branchId = branchId,
             deviceId = deviceId
         )
+    }
+
+    override fun currentContextOrNull(): SyncContext {
+        return forBranch("local-dev-branch")
     }
 }

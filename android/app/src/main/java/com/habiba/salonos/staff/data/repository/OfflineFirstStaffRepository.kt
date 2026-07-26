@@ -28,6 +28,7 @@ import com.habiba.salonos.sync.domain.SyncOperation
 import com.habiba.salonos.sync.domain.SyncPriority
 import com.habiba.salonos.sync.repository.SyncContextProvider
 import com.habiba.salonos.sync.repository.SyncRepository
+import com.habiba.salonos.sync.tenant.TenantSelectionRequiredException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -133,13 +134,15 @@ class OfflineFirstStaffRepository(
         validator.validatePin(pin).throwIfInvalid()
         database.withTransaction {
             check(staffDao.countStaff() == 0) { "First owner setup is only available before staff exists" }
+            val context = syncContextProvider.currentContextOrNull() ?: error("TENANT_SELECTION_REQUIRED")
+            val branchId = UUID.fromString(context.branchId)
             val now = LocalDateTime.now()
-            val role = defaultRole(RoleType.OWNER, "Owner", now)
+            val role = defaultRole(RoleType.OWNER, "Owner", now, context.organizationId, branchId)
             staffDao.insertRole(role.toEntity())
             val owner = StaffMember(
                 id = UUID.randomUUID(),
-                organizationId = LocalAppIdentity.organizationId,
-                branchId = LocalAppIdentity.branchId,
+                organizationId = context.organizationId,
+                branchId = branchId,
                 employeeNumber = "OWNER-001",
                 firstName = firstName.trim(),
                 lastName = lastName.trim(),
@@ -281,11 +284,12 @@ class OfflineFirstStaffRepository(
         staffId: UUID? = null
     ) {
         val session = staffDao.getActiveSession(LocalAppIdentity.deviceId)
+        val context = syncContextProvider.currentContextOrNull()
         staffDao.insertAuditEvent(
             StaffAuditEvent(
                 id = UUID.randomUUID(),
-                organizationId = LocalAppIdentity.organizationId,
-                branchId = LocalAppIdentity.branchId,
+                organizationId = session?.organizationId ?: context?.organizationId ?: throw TenantSelectionRequiredException(),
+                branchId = session?.branchId ?: context?.branchId?.let(UUID::fromString) ?: throw TenantSelectionRequiredException(),
                 staffId = staffId ?: session?.staffId,
                 eventType = type,
                 entityType = entityType,
@@ -297,10 +301,16 @@ class OfflineFirstStaffRepository(
         )
     }
 
-    private fun defaultRole(type: RoleType, name: String, now: LocalDateTime): Role = Role(
+    private fun defaultRole(
+        type: RoleType,
+        name: String,
+        now: LocalDateTime,
+        organizationId: String,
+        branchId: UUID
+    ): Role = Role(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
-        branchId = LocalAppIdentity.branchId,
+        organizationId = organizationId,
+        branchId = branchId,
         name = name,
         description = "System ${name.lowercase()} role",
         type = type,
@@ -315,7 +325,7 @@ class OfflineFirstStaffRepository(
     )
 
     private suspend fun enqueueStaff(entity: com.habiba.salonos.staff.data.local.entity.StaffMemberEntity, operation: SyncOperation) {
-        val context = syncContextProvider.forBranch(entity.branchId.toString()).copy(organizationId = entity.organizationId)
+        val context = syncContextProvider.selectedContextOrNull(entity.branchId.toString()) ?: return
         syncRepository.enqueueMutation(
             entityType = SyncEntityType.STAFF_MEMBER,
             entityId = entity.id.toString(),
@@ -328,7 +338,7 @@ class OfflineFirstStaffRepository(
     }
 
     private suspend fun enqueueRole(entity: com.habiba.salonos.staff.data.local.entity.RoleEntity, operation: SyncOperation) {
-        val context = syncContextProvider.forBranch(entity.branchId.toString()).copy(organizationId = entity.organizationId)
+        val context = syncContextProvider.selectedContextOrNull(entity.branchId.toString()) ?: return
         syncRepository.enqueueMutation(
             entityType = SyncEntityType.ROLE,
             entityId = entity.id.toString(),

@@ -12,8 +12,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.habiba.salonos.SalonOSApplication
-import com.habiba.salonos.shared.di.LocalAppIdentity
-import com.habiba.salonos.sync.domain.SyncContext
 import com.habiba.salonos.sync.remote.SupabaseAuthDataSource
 import com.habiba.salonos.sync.remote.SupabaseRemoteDataSource
 import com.habiba.salonos.sync.remote.RemoteToLocalSyncRepository
@@ -28,22 +26,28 @@ class SalonSyncWorker(
         val app = applicationContext as SalonOSApplication
         val authRepository = SupabaseAuthDataSource(applicationContext)
         val remoteDataSource = SupabaseRemoteDataSource(authRepository = authRepository)
-        val processor = SyncProcessor(app.appContainer.syncDao, remoteDataSource)
-        val result = processor.processDueMutations()
         val pullRepository = RemoteToLocalSyncRepository(
             database = app.appContainer.database,
             customerDao = app.appContainer.customerDao,
             catalogDao = app.appContainer.catalogDao,
+            appointmentDao = app.appContainer.appointmentDao,
+            invoiceDao = app.appContainer.invoiceDao,
+            paymentDao = app.appContainer.paymentDao,
             syncDao = app.appContainer.syncDao,
             remoteGateway = remoteDataSource
         )
-        pullRepository.pullFirstWave(
-            SyncContext(
-                organizationId = LocalAppIdentity.organizationId,
-                branchId = LocalAppIdentity.branchId.toString(),
-                deviceId = LocalAppIdentity.deviceId
+        app.appContainer.cloudTenantContextStore.currentSelection()?.let { selection ->
+            pullRepository.pullFirstWave(
+                com.habiba.salonos.sync.domain.SyncContext(
+                    organizationId = selection.organizationId,
+                    branchId = selection.branchId,
+                    deviceId = selection.deviceId
+                ),
+                entityTypes = RemoteToLocalSyncRepository.firstWavePullTypes + RemoteToLocalSyncRepository.phase21_2PullTypes
             )
-        )
+        }
+        val processor = SyncProcessor(app.appContainer.syncDao, remoteDataSource)
+        val result = processor.processDueMutations()
 
         return when {
             result.permanentFailures > 0 || result.conflicts > 0 -> Result.success()

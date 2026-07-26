@@ -25,11 +25,23 @@ android {
             localProperties.load(FileInputStream(localPropertiesFile))
         }
         
-        val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: "PLACEHOLDER_URL"
-        val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY") ?: "PLACEHOLDER_KEY"
+        fun localValue(name: String): String? = localProperties.getProperty(name)
+            ?.trim()
+            ?.removeSurrounding("\"")
+            ?.removeSurrounding("'")
+            ?.takeIf { it.isNotBlank() }
 
-        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        fun buildConfigString(value: String): String = "\"" + value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"") + "\""
+
+        val supabaseUrl = localValue("SUPABASE_URL") ?: "PLACEHOLDER_URL"
+        val supabaseAnonKey = localValue("SUPABASE_ANON_KEY")
+            ?: localValue("SUPABASE_PUBLISHABLE_KEY")
+            ?: "PLACEHOLDER_KEY"
+
+        buildConfigField("String", "SUPABASE_URL", buildConfigString(supabaseUrl))
+        buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(supabaseAnonKey))
     }
 
     // 1. Defined the signing config profile using your freshly generated JKS

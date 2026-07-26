@@ -31,6 +31,9 @@ class SupabaseSyncApi(
 ) {
     suspend fun pushMutation(mutation: SyncMutation, accessToken: String): HttpResponse {
         val payload = CanonicalSyncPayload.requireValidPayload(mutation.payloadJson)
+        mutation.entityType.name.toAggregateRpcName()?.let { rpcName ->
+            return postAggregateRpc(rpcName, payload, mutation.idempotencyKey, accessToken)
+        }
         val remoteTable = mutation.entityType.name.toRemoteTableName()
         val remoteRow = payload.toRemoteRow()
         if (remoteTable != null && remoteRow != null) {
@@ -61,6 +64,25 @@ class SupabaseSyncApi(
         }
     }
 
+    private suspend fun postAggregateRpc(rpcName: String, payload: JsonObject, idempotencyKey: String, accessToken: String): HttpResponse {
+        val body = CanonicalSyncPayload.json.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("payload", payload)
+                put("idempotency_key", idempotencyKey)
+            }
+        )
+        return httpClient.post {
+            url("${projectUrl.trimEnd('/')}/rest/v1/rpc/$rpcName")
+            header("apikey", anonKey)
+            header("Idempotency-Key", idempotencyKey)
+            bearerAuth(accessToken)
+            contentType(ContentType.Application.Json)
+            accept(ContentType.Application.Json)
+            setBody(body)
+        }
+    }
+
     private suspend fun postRemoteRow(table: String, row: JsonObject, accessToken: String): HttpResponse {
         return httpClient.post {
             url("${projectUrl.trimEnd('/')}/rest/v1/$table")
@@ -78,6 +100,7 @@ class SupabaseSyncApi(
         organizationId: String,
         branchId: String?,
         updatedAfterIso: String?,
+        updatedAfterId: String?,
         accessToken: String,
         limit: Int
     ): HttpResponse {
@@ -88,8 +111,34 @@ class SupabaseSyncApi(
             accept(ContentType.Application.Json)
             parameter("organization_id", "eq.$organizationId")
             branchId?.let { parameter("branch_id", "eq.$it") }
-            updatedAfterIso?.let { parameter("updated_at", "gt.$it") }
-            parameter("order", "updated_at.asc")
+            if (updatedAfterIso != null && updatedAfterId != null) {
+                parameter("or", "(updated_at.gt.$updatedAfterIso,and(updated_at.eq.$updatedAfterIso,id.gt.$updatedAfterId))")
+            } else {
+                updatedAfterIso?.let { parameter("updated_at", "gt.$it") }
+            }
+            parameter("order", "updated_at.asc,id.asc")
+            parameter("limit", limit.toString())
+        }
+    }
+
+    suspend fun fetchChildRows(
+        table: String,
+        organizationId: String,
+        branchId: String,
+        parentColumn: String,
+        parentId: String,
+        accessToken: String,
+        limit: Int
+    ): HttpResponse {
+        return httpClient.get {
+            url("${projectUrl.trimEnd('/')}/rest/v1/$table")
+            header("apikey", anonKey)
+            bearerAuth(accessToken)
+            accept(ContentType.Application.Json)
+            parameter("organization_id", "eq.$organizationId")
+            parameter("branch_id", "eq.$branchId")
+            parameter(parentColumn, "eq.$parentId")
+            parameter("order", "created_at.asc,id.asc")
             parameter("limit", limit.toString())
         }
     }
@@ -100,6 +149,13 @@ class SupabaseSyncApi(
         "CATALOG_CATEGORY" -> "catalog_categories"
         "STOCK_MOVEMENT" -> "stock_movements"
         "BRANCH" -> "branches"
+        else -> null
+    }
+
+    private fun String.toAggregateRpcName(): String? = when (uppercase()) {
+        "APPOINTMENT" -> "upsert_appointment_aggregate"
+        "INVOICE" -> "upsert_invoice_aggregate"
+        "PAYMENT" -> "post_payment_aggregate"
         else -> null
     }
 

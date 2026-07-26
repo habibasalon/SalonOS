@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.habiba.salonos.customers.domain.Customer
 import com.habiba.salonos.customers.domain.CustomerStatus
 import com.habiba.salonos.shared.domain.money.Money
-import com.habiba.salonos.shared.di.LocalAppIdentity
 import com.habiba.salonos.shared.presentation.UserFacingErrors
 import com.habiba.salonos.customers.domain.CustomerValidation
 import com.habiba.salonos.customers.domain.repository.CustomerRepository
@@ -13,6 +12,7 @@ import com.habiba.salonos.staff.domain.model.Permission
 import com.habiba.salonos.staff.domain.permission.requireOrAllowDevelopment
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +38,8 @@ data class AddCustomerUiState(
 
 class AddCustomerViewModel(
     private val repository: CustomerRepository,
-    private val staffRepository: StaffRepository? = null
+    private val staffRepository: StaffRepository? = null,
+    private val syncContextProvider: SyncContextProvider? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddCustomerUiState())
@@ -90,9 +91,11 @@ class AddCustomerViewModel(
         viewModelScope.launch {
             try {
                 staffRepository.requireOrAllowDevelopment(Permission.MANAGE_CUSTOMERS)
+                val context = syncContextProvider?.currentContextOrNull()
+                    ?: throw IllegalStateException("TENANT_SELECTION_REQUIRED")
                 val newCustomer = Customer(
                     id = UUID.randomUUID(),
-                    branchId = LocalAppIdentity.branchId,
+                    branchId = UUID.fromString(context.branchId),
                     firstName = state.firstName.trim(),
                     lastName = state.lastName.trim(),
                     phone = CustomerValidation.normalizePhone(state.phone),

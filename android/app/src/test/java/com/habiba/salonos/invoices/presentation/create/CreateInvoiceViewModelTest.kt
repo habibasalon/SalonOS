@@ -33,6 +33,8 @@ import com.habiba.salonos.staff.domain.model.StaffSession
 import com.habiba.salonos.staff.domain.model.StaffStatus
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.domain.SyncContext
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +76,8 @@ class CreateInvoiceViewModelTest {
             catalogRepository = FakeCatalogRepository(listOf(service(itemId, branchId))),
             appointments = FakeAppointmentRepository(),
             staffRepository = FakeStaffRepository(staff(staffId, branchId)),
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            syncContextProvider = FakeSyncContextProvider(branchId)
         )
         val collection = launch { viewModel.uiState.collect {} }
 
@@ -106,7 +109,8 @@ class CreateInvoiceViewModelTest {
             catalogRepository = FakeCatalogRepository(listOf(service(itemId, branchId))),
             appointments = FakeAppointmentRepository(),
             staffRepository = FakeStaffRepository(staff(staffId, branchId)),
-            settingsRepository = FakeSettingsRepository()
+            settingsRepository = FakeSettingsRepository(),
+            syncContextProvider = FakeSyncContextProvider(branchId)
         )
         val collection = launch { viewModel.uiState.collect {} }
 
@@ -222,6 +226,13 @@ private class FakeSettingsRepository : SettingsRepository {
         nextInvoiceBranchId = branchId
         return "INV-0001"
     }
+}
+
+private class FakeSyncContextProvider(private val branchId: UUID) : SyncContextProvider {
+    private val context = SyncContext(LocalAppIdentity.organizationId, branchId.toString(), LocalAppIdentity.deviceId)
+    override fun forBranch(branchId: String): SyncContext = context
+    override fun selectedContextOrNull(branchId: String): SyncContext? = context
+    override fun currentContextOrNull(): SyncContext? = context
 }
 
 private fun emptySnapshot() = BranchSettingsSnapshot(null, null, emptyList(), null, null, null, null, null)

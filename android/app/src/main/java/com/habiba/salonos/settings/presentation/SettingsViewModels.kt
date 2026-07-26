@@ -10,6 +10,8 @@ import com.habiba.salonos.staff.domain.model.Permission
 import com.habiba.salonos.staff.domain.permission.requireOrAllowDevelopment
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
+import com.habiba.salonos.sync.tenant.TenantSelectionRequiredException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -54,10 +56,14 @@ class BranchListViewModel(repository: SettingsRepository) : ViewModel() {
 }
 
 data class BranchEditUiState(val branch: Branch? = null, val code: String = "", val name: String = "", val phone: String = "", val city: String = "", val isSaving: Boolean = false, val error: String? = null)
-class BranchEditViewModel(private val repository: SettingsRepository, private val staffRepository: StaffRepository?) : ViewModel() {
+class BranchEditViewModel(
+    private val repository: SettingsRepository,
+    private val staffRepository: StaffRepository?,
+    private val syncContextProvider: SyncContextProvider
+) : ViewModel() {
     private val form = MutableStateFlow(BranchEditUiState())
     val uiState = form.asStateFlow()
-    fun load(id: String?) { viewModelScope.launch { repository.ensureDefaultSettings(); val branch = repository.currentBranchSettings(id?.let { UUID.fromString(it) } ?: LocalAppIdentity.branchId).branch; branch?.let { form.value = BranchEditUiState(it, it.branchCode, it.branchName, it.phone.orEmpty(), it.city.orEmpty()) } } }
+    fun load(id: String?) { viewModelScope.launch { repository.ensureDefaultSettings(); val branchId = id?.let { UUID.fromString(it) } ?: selectedBranchId(); val branch = repository.currentBranchSettings(branchId).branch; branch?.let { form.value = BranchEditUiState(it, it.branchCode, it.branchName, it.phone.orEmpty(), it.city.orEmpty()) } } }
     fun updateCode(value: String) = form.update { it.copy(code = value, error = null) }
     fun updateName(value: String) = form.update { it.copy(name = value, error = null) }
     fun updatePhone(value: String) = form.update { it.copy(phone = value, error = null) }
@@ -65,16 +71,23 @@ class BranchEditViewModel(private val repository: SettingsRepository, private va
     fun save() {
         val state = form.value
         val now = LocalDateTime.now()
-        val branch = state.branch ?: Branch(UUID.randomUUID(), LocalAppIdentity.organizationId, state.code, state.name, state.phone.takeIf { it.isNotBlank() }, null, null, null, state.city.takeIf { it.isNotBlank() }, null, "Pakistan", null, "Asia/Karachi", "PKR", false, BranchStatus.ACTIVE, now, now, null, SyncStatus.PENDING, 1)
+        val context = syncContextProvider.currentContextOrNull()
+        val branch = state.branch ?: Branch(UUID.randomUUID(), context?.organizationId ?: throw TenantSelectionRequiredException(), state.code, state.name, state.phone.takeIf { it.isNotBlank() }, null, null, null, state.city.takeIf { it.isNotBlank() }, null, "Pakistan", null, "Asia/Karachi", "PKR", false, BranchStatus.ACTIVE, now, now, null, SyncStatus.PENDING, 1)
         form.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch { try { staffRepository.requireOrAllowDevelopment(Permission.MANAGE_SETTINGS); repository.saveBranch(branch.copy(branchCode = state.code.trim(), branchName = state.name.trim(), phone = state.phone.takeIf { it.isNotBlank() }, city = state.city.takeIf { it.isNotBlank() })); form.update { it.copy(isSaving = false) } } catch (e: Exception) { form.update { it.copy(isSaving = false, error = UserFacingErrors.saveFailure(e)) } } }
     }
+
+    private fun selectedBranchId(): UUID = syncContextProvider.currentContextOrNull()?.branchId?.let(UUID::fromString) ?: throw TenantSelectionRequiredException()
 }
 
-class BranchSettingsViewModel(private val repository: SettingsRepository, private val staffRepository: StaffRepository?) : ViewModel() {
+class BranchSettingsViewModel(
+    private val repository: SettingsRepository,
+    private val staffRepository: StaffRepository?,
+    private val syncContextProvider: SyncContextProvider
+) : ViewModel() {
     val snapshot = MutableStateFlow<BranchSettingsSnapshot?>(null)
     val error = MutableStateFlow<String?>(null)
-    init { viewModelScope.launch { repository.ensureDefaultSettings(); snapshot.value = repository.currentBranchSettings(LocalAppIdentity.branchId) } }
+    init { viewModelScope.launch { repository.ensureDefaultSettings(); snapshot.value = repository.currentBranchSettings(selectedBranchId()) } }
     fun saveReceipt(characters: String, copies: String) = save { current ->
         val receipt = requireNotNull(current.receiptSettings).copy(charactersPerLine = characters.toIntOrNull() ?: 0, defaultCopies = copies.toIntOrNull() ?: 0)
         repository.saveReceiptSettings(receipt)
@@ -93,8 +106,10 @@ class BranchSettingsViewModel(private val repository: SettingsRepository, privat
     }
     private fun save(block: suspend (BranchSettingsSnapshot) -> Unit) {
         viewModelScope.launch {
-            try { staffRepository.requireOrAllowDevelopment(Permission.MANAGE_SETTINGS); block(requireNotNull(snapshot.value)); snapshot.value = repository.currentBranchSettings(LocalAppIdentity.branchId); error.value = null }
+            try { staffRepository.requireOrAllowDevelopment(Permission.MANAGE_SETTINGS); block(requireNotNull(snapshot.value)); snapshot.value = repository.currentBranchSettings(selectedBranchId()); error.value = null }
             catch (e: Exception) { error.value = UserFacingErrors.saveFailure(e) }
         }
     }
+
+    private fun selectedBranchId(): UUID = syncContextProvider.currentContextOrNull()?.branchId?.let(UUID::fromString) ?: throw TenantSelectionRequiredException()
 }

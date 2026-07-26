@@ -48,6 +48,17 @@ interface SyncDao {
     @Query(
         """
         SELECT * FROM sync_mutations
+        WHERE entityType = :entityType AND entityId = :entityId
+        AND status IN ('PENDING', 'FAILED_RETRYABLE', 'PROCESSING', 'IN_PROGRESS', 'CONFLICT', 'CANCELLED')
+        ORDER BY createdAt DESC
+        LIMIT 1
+        """
+    )
+    suspend fun latestLocalMutationForEntity(entityType: SyncEntityType, entityId: String): SyncMutationEntity?
+
+    @Query(
+        """
+        SELECT * FROM sync_mutations
         WHERE status = 'FAILED_RETRYABLE'
         ORDER BY nextAttemptAt ASC, priorityRank ASC, createdAt ASC
         LIMIT :limit
@@ -91,14 +102,46 @@ interface SyncDao {
     @Query("UPDATE sync_mutations SET status = 'CANCELLED', updatedAt = :now, lastError = :reason WHERE id = :id AND status NOT IN ('SUCCEEDED', 'SYNCED')")
     suspend fun cancelMutation(id: UUID, now: LocalDateTime, reason: String?): Int
 
+    @Query(
+        """
+        UPDATE sync_mutations
+        SET status = 'CANCELLED', updatedAt = :now, lastError = :reason
+        WHERE entityType = :entityType
+        AND entityId = :entityId
+        AND status IN ('PENDING', 'FAILED_RETRYABLE', 'PROCESSING', 'IN_PROGRESS', 'CONFLICT')
+        """
+    )
+    suspend fun cancelActiveMutationsForEntity(entityType: SyncEntityType, entityId: String, now: LocalDateTime, reason: String?): Int
+
     @Query("UPDATE sync_mutations SET nextAttemptAt = :nextAttemptAt, updatedAt = :now WHERE id = :id")
     suspend fun updateNextAttemptAt(id: UUID, now: LocalDateTime, nextAttemptAt: LocalDateTime): Int
+
+    @Query(
+        """
+        UPDATE sync_mutations
+        SET status = 'FAILED_RETRYABLE',
+            updatedAt = :now,
+            nextAttemptAt = :now,
+            lastError = :message,
+            lastErrorCode = 'STALE_PROCESSING_RECOVERED'
+        WHERE status IN ('PROCESSING', 'IN_PROGRESS')
+          AND lastAttemptAt IS NOT NULL
+          AND lastAttemptAt < :olderThan
+        """
+    )
+    suspend fun recoverStaleProcessing(now: LocalDateTime, olderThan: LocalDateTime, message: String): Int
 
     @Query("DELETE FROM sync_mutations WHERE status IN ('SUCCEEDED', 'SYNCED', 'CANCELLED') AND updatedAt < :olderThan")
     suspend fun deleteSafeProcessedOlderThan(olderThan: LocalDateTime): Int
 
     @Query("SELECT COUNT(*) FROM sync_mutations WHERE status IN ('PENDING', 'FAILED_RETRYABLE', 'PROCESSING', 'IN_PROGRESS')")
     suspend fun activeMutationCount(): Int
+
+    @Query("SELECT COUNT(*) FROM sync_mutations WHERE entityType = :entityType AND status IN ('PENDING', 'FAILED_RETRYABLE', 'PROCESSING', 'IN_PROGRESS')")
+    suspend fun activeMutationCountByType(entityType: SyncEntityType): Int
+
+    @Query("SELECT COUNT(*) FROM sync_mutations WHERE entityType IN ('INVOICE', 'PAYMENT') AND status IN ('FAILED_PERMANENT', 'CONFLICT')")
+    suspend fun financialManualReviewCount(): Int
 
     @Query("SELECT COUNT(*) FROM sync_mutations WHERE status = 'CONFLICT'")
     suspend fun conflictCount(): Int
@@ -109,11 +152,39 @@ interface SyncDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun upsertConflict(conflict: SyncConflictEntity)
 
+    @Query("SELECT * FROM sync_conflicts WHERE id = :id LIMIT 1")
+    suspend fun getConflict(id: UUID): SyncConflictEntity?
+
+    @Query(
+        """
+        SELECT * FROM sync_conflicts
+        WHERE entityType = :entityType AND entityId = :entityId AND status = 'UNRESOLVED'
+        ORDER BY createdAt ASC
+        LIMIT 1
+        """
+    )
+    suspend fun getOldestUnresolvedConflictForEntity(entityType: SyncEntityType, entityId: String): SyncConflictEntity?
+
     @Query("SELECT * FROM sync_conflicts WHERE status = 'UNRESOLVED' ORDER BY createdAt DESC")
     fun observeUnresolvedConflicts(): Flow<List<SyncConflictEntity>>
 
     @Query("SELECT COUNT(*) FROM sync_conflicts WHERE status = 'UNRESOLVED'")
     suspend fun unresolvedConflictCount(): Int
+
+    @Query("SELECT COUNT(*) FROM sync_conflicts WHERE entityType = :entityType AND entityId = :entityId AND status = 'UNRESOLVED'")
+    suspend fun unresolvedConflictCountForEntity(entityType: SyncEntityType, entityId: String): Int
+
+    @Query(
+        """
+        UPDATE sync_conflicts
+        SET status = 'RESOLVED', resolvedAt = :resolvedAt
+        WHERE entityType = :entityType
+        AND entityId = :entityId
+        AND status = 'UNRESOLVED'
+        AND id != :keepId
+        """
+    )
+    suspend fun resolveDuplicateUnresolvedConflictsForEntity(entityType: SyncEntityType, entityId: String, keepId: UUID, resolvedAt: LocalDateTime): Int
 
     @Query(
         """

@@ -192,7 +192,7 @@ class OfflineFirstCatalogRepository(
         version: Long,
         payload: String
     ) {
-        val context = syncContextProvider.forBranch(branchId).copy(organizationId = organizationId)
+        val context = syncContextProvider.selectedContextOrNull(branchId) ?: return
         syncRepository.enqueueMutation(
             entityType = entityType,
             entityId = entityId,

@@ -8,10 +8,17 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
 
-class DefaultSettingsFactory {
-    fun businessProfile(now: LocalDateTime = LocalDateTime.now()): BusinessProfile = BusinessProfile(
+class DefaultSettingsFactory(
+    private val fallbackOrganizationId: String = LocalAppIdentity.organizationId,
+    private val fallbackBranchId: UUID = LocalAppIdentity.branchId,
+    private val fallbackDeviceId: String = LocalAppIdentity.deviceId
+) {
+    fun businessProfile(
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): BusinessProfile = BusinessProfile(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         businessName = "Habiba Salon",
         legalName = null,
         ownerName = null,
@@ -36,9 +43,13 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun primaryBranch(now: LocalDateTime = LocalDateTime.now()): Branch = Branch(
-        id = LocalAppIdentity.branchId,
-        organizationId = LocalAppIdentity.organizationId,
+    fun primaryBranch(
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId,
+        branchId: UUID = fallbackBranchId
+    ): Branch = Branch(
+        id = branchId,
+        organizationId = organizationId,
         branchCode = "MAIN",
         branchName = "Main Branch",
         phone = null,
@@ -60,12 +71,16 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun businessHours(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): List<BusinessHours> =
+    fun businessHours(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): List<BusinessHours> =
         DayOfWeek.entries.map { day ->
             val open = day != DayOfWeek.SUNDAY
             BusinessHours(
                 id = UUID.randomUUID(),
-                organizationId = LocalAppIdentity.organizationId,
+                organizationId = organizationId,
                 branchId = branchId,
                 dayOfWeek = day,
                 isOpen = open,
@@ -80,9 +95,13 @@ class DefaultSettingsFactory {
             )
         }
 
-    fun receiptSettings(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): ReceiptSettings = ReceiptSettings(
+    fun receiptSettings(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): ReceiptSettings = ReceiptSettings(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         branchId = branchId,
         showLogo = false,
         showBusinessName = true,
@@ -109,9 +128,13 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun invoiceSettings(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): InvoiceSettings = InvoiceSettings(
+    fun invoiceSettings(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): InvoiceSettings = InvoiceSettings(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         branchId = branchId,
         invoicePrefix = "INV",
         nextInvoiceSequence = 1L,
@@ -126,9 +149,13 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun appointmentSettings(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): AppointmentSettings = AppointmentSettings(
+    fun appointmentSettings(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): AppointmentSettings = AppointmentSettings(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         branchId = branchId,
         slotDurationMinutes = 30,
         defaultAppointmentDurationMinutes = 60,
@@ -143,9 +170,13 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun taxSettings(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): TaxSettings = TaxSettings(
+    fun taxSettings(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId
+    ): TaxSettings = TaxSettings(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         branchId = branchId,
         taxName = "Tax",
         taxRateBasisPoints = 0,
@@ -157,11 +188,16 @@ class DefaultSettingsFactory {
         version = 1L
     )
 
-    fun deviceSettings(branchId: UUID = LocalAppIdentity.branchId, now: LocalDateTime = LocalDateTime.now()): DeviceSettings = DeviceSettings(
+    fun deviceSettings(
+        branchId: UUID = fallbackBranchId,
+        now: LocalDateTime = LocalDateTime.now(),
+        organizationId: String = fallbackOrganizationId,
+        deviceId: String = fallbackDeviceId
+    ): DeviceSettings = DeviceSettings(
         id = UUID.randomUUID(),
-        organizationId = LocalAppIdentity.organizationId,
+        organizationId = organizationId,
         branchId = branchId,
-        deviceId = LocalAppIdentity.deviceId,
+        deviceId = deviceId,
         deviceName = "Local POS",
         deviceRole = DeviceRole.POS,
         printerProfileId = "RPP02N_MP210",

@@ -23,6 +23,7 @@ import com.habiba.salonos.staff.domain.permission.requireOrAllowDevelopment
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.settings.domain.repository.SettingsRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -40,6 +41,7 @@ class CreateInvoiceViewModel(private val invoices: InvoiceRepository, customers:
     private val numberGenerator: InvoiceNumberGenerator = LocalInvoiceNumberGenerator(),
     private val staffRepository: StaffRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val syncContextProvider: SyncContextProvider? = null,
 ) : ViewModel() {
     private val form = MutableStateFlow(CreateInvoiceUiState())
     val uiState = combine(customers.observeAll(), catalogRepository.observeServices(), catalogRepository.observeProducts(), appointments.observeUpcoming(), form) { customerRows, services, products, appointmentRows, current ->
@@ -66,7 +68,9 @@ class CreateInvoiceViewModel(private val invoices: InvoiceRepository, customers:
                 staffRepository.requireOrAllowDevelopment(Permission.CREATE_INVOICE)
                 settingsRepository?.ensureDefaultSettings()
                 val currentStaff = staffRepository?.getCurrentStaff()
-                val branchId = currentStaff?.branchId ?: LocalAppIdentity.branchId
+                val context = syncContextProvider?.currentContextOrNull()
+                    ?: throw IllegalStateException("TENANT_SELECTION_REQUIRED")
+                val branchId = UUID.fromString(context.branchId)
                 val employeeId = currentStaff?.id ?: LocalAppIdentity.employeeId
                 val now = LocalDateTime.now(); val invoiceId = UUID.randomUUID(); val zero = Money.zero(Money.BUSINESS_CURRENCY)
                 val pricing = CatalogPricingEngine(); val unitTax = pricing.taxAmount(item!!); val lineTotal = (item.basePrice + unitTax) * quantity!!

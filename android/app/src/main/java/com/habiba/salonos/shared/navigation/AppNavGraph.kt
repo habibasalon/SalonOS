@@ -74,7 +74,7 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
                 { backStack.add(Screen.CustomerDetail(it.toString())) }, ::back)
         }
         entry<Screen.AddCustomer> {
-            val vm: AddCustomerViewModel = viewModel(factory = factory { AddCustomerViewModel(container.customerRepository, container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: AddCustomerViewModel = viewModel(factory = factory { AddCustomerViewModel(container.customerRepository, container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             AddCustomerScreen(state, vm::updateFirstName, vm::updateLastName, vm::updatePhone, vm::updateAlternatePhone, vm::updateEmail,
                 vm::updateAddress, vm::updateNotes, vm::updateReferralSource, vm::saveCustomer, ::back, ::back)
         }
@@ -90,17 +90,17 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
                 vm::updateAddress, vm::updateNotes, vm::updateReferralSource, vm::saveCustomer, ::back, ::back)
         }
         entry<Screen.Appointments> {
-            val vm: AppointmentMvpViewModel = viewModel(factory = factory { AppointmentMvpViewModel(container.appointmentRepository, container.customerRepository, container.catalogRepository, container.staffRepository, container.settingsRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: AppointmentMvpViewModel = viewModel(factory = factory { AppointmentMvpViewModel(container.appointmentRepository, container.customerRepository, container.catalogRepository, container.staffRepository, container.settingsRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             TodayAppointmentsScreen(state, { backStack.add(Screen.CreateAppointment) }, ::back)
         }
         entry<Screen.CreateAppointment> {
-            val vm: AppointmentMvpViewModel = viewModel(factory = factory { AppointmentMvpViewModel(container.appointmentRepository, container.customerRepository, container.catalogRepository, container.staffRepository, container.settingsRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: AppointmentMvpViewModel = viewModel(factory = factory { AppointmentMvpViewModel(container.appointmentRepository, container.customerRepository, container.catalogRepository, container.staffRepository, container.settingsRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             CreateAppointmentScreen(state, vm::selectCustomer, vm::selectService, vm::updateDate, vm::updateTime, vm::save, ::back, { vm.consumeSaved(); backStack.add(Screen.Appointments) })
         }
         entry<Screen.CatalogServices> { CatalogEntry(CatalogItemType.SERVICE, container, ::back) }
         entry<Screen.CatalogProducts> { CatalogEntry(CatalogItemType.PRODUCT, container, ::back) }
         entry<Screen.CreateInvoice> {
-            val vm: CreateInvoiceViewModel = viewModel(factory = factory { CreateInvoiceViewModel(container.invoiceRepository, container.customerRepository, container.catalogRepository, container.appointmentRepository, staffRepository = container.staffRepository, settingsRepository = container.settingsRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: CreateInvoiceViewModel = viewModel(factory = factory { CreateInvoiceViewModel(container.invoiceRepository, container.customerRepository, container.catalogRepository, container.appointmentRepository, staffRepository = container.staffRepository, settingsRepository = container.settingsRepository, syncContextProvider = container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             CreateInvoiceScreen(state, vm::selectCustomer, vm::selectAppointment, vm::selectCatalogItem, vm::updateQuantity, vm::create, ::back,
                 { vm.consumeCreatedInvoice(); backStack.add(Screen.InvoiceDetail(it.toString())) })
         }
@@ -146,19 +146,19 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
             StaffDetailScreen(staff, state.roles.firstOrNull { it.id == staff?.roleId }, { backStack.add(Screen.EditStaff(key.staffId)) }, ::back)
         }
         entry<Screen.EditStaff> {
-            val vm: EditStaffViewModel = viewModel(factory = factory { EditStaffViewModel(container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: EditStaffViewModel = viewModel(factory = factory { EditStaffViewModel(container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             EditStaffScreen(state, vm::updateFirstName, vm::updateLastName, vm::updateEmployeeNumber, vm::updatePhone, vm::updateEmail, vm::selectRole, vm::create, ::back)
         }
         entry<Screen.Roles> {
-            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             RoleListScreen(state, vm::seedDefaultRoles, { backStack.add(Screen.RoleDetail(it)) }, { backStack.add(Screen.PermissionMatrix) }, ::back)
         }
         entry<Screen.RoleDetail> { key ->
-            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             RoleDetailScreen(state.roles.firstOrNull { it.id.toString() == key.roleId }, ::back)
         }
         entry<Screen.PermissionMatrix> {
-            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: RoleListViewModel = viewModel(factory = factory { RoleListViewModel(container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             PermissionMatrixScreen(state.roles, ::back)
         }
         entry<Screen.ActiveSession> {
@@ -174,8 +174,8 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
             SyncStatusScreen(state, vm::syncNow, { backStack.add(Screen.CloudAccount) }, { backStack.add(Screen.SyncConflicts) }, ::back)
         }
         entry<Screen.CloudAccount> {
-            val vm: CloudAccountViewModel = viewModel(factory = factory { CloudAccountViewModel(container.cloudAuthRepository) }); val state by vm.state.collectAsStateWithLifecycle()
-            CloudAccountScreen(state, ::back)
+            val vm: CloudAccountViewModel = viewModel(factory = factory { CloudAccountViewModel(container.cloudAuthRepository, container.cloudTenantContextRepository) }); val state by vm.state.collectAsStateWithLifecycle()
+            CloudAccountScreen(state, vm::updateEmail, vm::updatePassword, vm::signIn, vm::signOut, vm::testCloudConnection, ::back)
         }
         entry<Screen.SyncConflicts> {
             val vm: SyncConflictListViewModel = viewModel(factory = factory { SyncConflictListViewModel(container.syncStatusRepository) }); val conflicts by vm.conflicts.collectAsStateWithLifecycle(emptyList())
@@ -194,7 +194,7 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
             BranchDetailScreen(state.branches.firstOrNull { it.id.toString() == key.branchId }, { backStack.add(Screen.EditBranch(key.branchId)) }, ::back)
         }
         entry<Screen.EditBranch> { key ->
-            val vm: BranchEditViewModel = viewModel(key = key.branchId ?: "new-branch", factory = factory { BranchEditViewModel(container.settingsRepository, container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+            val vm: BranchEditViewModel = viewModel(key = key.branchId ?: "new-branch", factory = factory { BranchEditViewModel(container.settingsRepository, container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
             LaunchedEffect(key.branchId) { vm.load(key.branchId) }
             EditBranchScreen(state, vm::updateCode, vm::updateName, vm::updatePhone, vm::updateCity, vm::save, ::back)
         }
@@ -208,7 +208,7 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
 }
 
 @Composable private fun CatalogEntry(type: CatalogItemType, container: com.habiba.salonos.shared.di.AppContainer, onBack: () -> Unit) {
-    val vm: CatalogViewModel = viewModel(key = type.name, factory = factory { CatalogViewModel(container.catalogRepository, container.staffRepository) }); val state by vm.uiState.collectAsStateWithLifecycle()
+    val vm: CatalogViewModel = viewModel(key = type.name, factory = factory { CatalogViewModel(container.catalogRepository, container.staffRepository, container.syncContextProvider) }); val state by vm.uiState.collectAsStateWithLifecycle()
     CatalogMvpScreen(type, state, vm::updateName, vm::updatePrice, vm::updateDuration, vm::updateInitialStock, { vm.create(type) }, onBack)
 }
 
@@ -220,7 +220,7 @@ private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory 
         BranchSettingsViewModel
     ) -> Unit
 ) {
-    val vm: BranchSettingsViewModel = viewModel(factory = factory { BranchSettingsViewModel(container.settingsRepository, container.staffRepository) })
+    val vm: BranchSettingsViewModel = viewModel(factory = factory { BranchSettingsViewModel(container.settingsRepository, container.staffRepository, container.syncContextProvider) })
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     content(snapshot, error, vm)

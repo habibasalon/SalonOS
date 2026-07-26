@@ -5,6 +5,7 @@ import com.habiba.salonos.sync.domain.SyncMutation
 interface SyncRemoteGateway {
     suspend fun pushMutation(mutation: SyncMutation): SyncPushResult
     suspend fun fetchRemoteChanges(request: RemoteChangeRequest): RemoteChangeResult = RemoteChangeResult.NotImplemented
+    suspend fun fetchRemoteChildRows(request: RemoteChildRowsRequest): RemoteChangeResult = RemoteChangeResult.NotImplemented
 }
 
 sealed interface SyncPushResult {
@@ -24,6 +25,15 @@ data class RemoteChangeRequest(
     val lastRemoteVersion: Long?,
     val cursorToken: String?,
     val limit: Int = 100
+)
+
+data class RemoteChildRowsRequest(
+    val organizationId: String,
+    val branchId: String,
+    val table: String,
+    val parentColumn: String,
+    val parentId: String,
+    val limit: Int = 500
 )
 
 sealed interface RemoteChangeResult {

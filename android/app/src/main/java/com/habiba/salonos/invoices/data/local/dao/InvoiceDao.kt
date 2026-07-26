@@ -35,8 +35,51 @@ interface InvoiceDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertInvoice(invoice: InvoiceEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertInvoiceFromRemote(invoice: InvoiceEntity)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertItems(items: List<InvoiceItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertDiscountsFromRemote(discounts: List<InvoiceDiscountEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertTaxesFromRemote(taxes: List<InvoiceTaxEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun upsertHistoryFromRemote(history: List<InvoiceHistoryEntity>)
+
+    @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
+    fun deleteItemsByInvoice(invoiceId: UUID)
+
+    @Query("DELETE FROM invoice_discounts WHERE invoiceId = :invoiceId")
+    fun deleteDiscountsByInvoice(invoiceId: UUID)
+
+    @Query("DELETE FROM invoice_taxes WHERE invoiceId = :invoiceId")
+    fun deleteTaxesByInvoice(invoiceId: UUID)
+
+    @Query("DELETE FROM invoice_history WHERE invoiceId = :invoiceId")
+    fun deleteHistoryByInvoice(invoiceId: UUID)
+
+    @Transaction
+    fun upsertRemoteAggregate(
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>,
+        discounts: List<InvoiceDiscountEntity>,
+        taxes: List<InvoiceTaxEntity>,
+        history: List<InvoiceHistoryEntity>
+    ) {
+        upsertInvoiceFromRemote(invoice)
+        deleteItemsByInvoice(invoice.id)
+        insertItems(items)
+        deleteDiscountsByInvoice(invoice.id)
+        upsertDiscountsFromRemote(discounts)
+        deleteTaxesByInvoice(invoice.id)
+        upsertTaxesFromRemote(taxes)
+        deleteHistoryByInvoice(invoice.id)
+        upsertHistoryFromRemote(history)
+    }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertDiscounts(discounts: List<InvoiceDiscountEntity>)

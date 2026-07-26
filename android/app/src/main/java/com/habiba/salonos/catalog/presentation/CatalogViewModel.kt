@@ -11,6 +11,7 @@ import com.habiba.salonos.staff.domain.model.Permission
 import com.habiba.salonos.staff.domain.permission.requireOrAllowDevelopment
 import com.habiba.salonos.staff.domain.repository.StaffRepository
 import com.habiba.salonos.sync.SyncStatus
+import com.habiba.salonos.sync.repository.SyncContextProvider
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -26,7 +27,11 @@ data class CatalogUiState(
     val form: CatalogFormState = CatalogFormState(), val isLoading: Boolean = true,
 )
 
-class CatalogViewModel(private val repository: CatalogRepository, private val staffRepository: StaffRepository? = null) : ViewModel() {
+class CatalogViewModel(
+    private val repository: CatalogRepository,
+    private val staffRepository: StaffRepository? = null,
+    private val syncContextProvider: SyncContextProvider? = null
+) : ViewModel() {
     private val form = MutableStateFlow(CatalogFormState())
     val uiState: StateFlow<CatalogUiState> = combine(repository.observeServices(), repository.observeProducts(), form) { services, products, currentForm ->
         CatalogUiState(services, products, currentForm, isLoading = false)
@@ -54,10 +59,13 @@ class CatalogViewModel(private val repository: CatalogRepository, private val st
         viewModelScope.launch {
             try {
                 staffRepository.requireOrAllowDevelopment(Permission.MANAGE_CATALOG)
+                val context = syncContextProvider?.currentContextOrNull()
+                    ?: throw IllegalStateException("TENANT_SELECTION_REQUIRED")
+                val branchId = UUID.fromString(context.branchId)
                 val now = LocalDateTime.now()
                 val id = UUID.randomUUID()
                 repository.createItem(CatalogItem(
-                    id, LocalAppIdentity.organizationId, LocalAppIdentity.branchId, type, null, null, null,
+                    id, context.organizationId, branchId, type, null, null, null,
                     current.name.trim(), null, CatalogItemStatus.ACTIVE, requireNotNull(price), null, false, 0,
                     if (type == CatalogItemType.SERVICE) duration else null,
                     type == CatalogItemType.SERVICE, type == CatalogItemType.SERVICE,
@@ -68,7 +76,7 @@ class CatalogViewModel(private val repository: CatalogRepository, private val st
                 ))
                 if (type == CatalogItemType.PRODUCT && requireNotNull(initialStock) > 0) {
                     repository.recordStockMovement(StockMovement(
-                        UUID.randomUUID(), LocalAppIdentity.organizationId, LocalAppIdentity.branchId, id,
+                        UUID.randomUUID(), context.organizationId, branchId, id,
                         StockMovementType.INITIAL_STOCK, initialStock, null, "Initial local stock", "CATALOG_CREATE",
                         id.toString(), now, LocalAppIdentity.employeeId.toString(), SyncStatus.PENDING, 1,
                     ))

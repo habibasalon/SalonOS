@@ -12,8 +12,14 @@ import com.habiba.salonos.payments.data.local.entity.TransactionLedgerEntity
 import com.habiba.salonos.payments.domain.model.*
 import com.habiba.salonos.payments.domain.repository.PaymentRepository
 import com.habiba.salonos.payments.domain.repository.InvoicePaymentUpdate
+import com.habiba.salonos.payments.sync.PaymentSyncPayloads
 import com.habiba.salonos.shared.domain.money.CurrencyCode
 import com.habiba.salonos.shared.domain.money.Money
+import com.habiba.salonos.sync.domain.SyncEntityType
+import com.habiba.salonos.sync.domain.SyncOperation
+import com.habiba.salonos.sync.domain.SyncPriority
+import com.habiba.salonos.sync.repository.SyncContextProvider
+import com.habiba.salonos.sync.repository.SyncRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
@@ -23,6 +29,8 @@ class OfflineFirstPaymentRepository(
     private val database: SalonDatabase,
     private val paymentDao: PaymentDao,
     private val invoiceDao: InvoiceDao,
+    private val syncRepository: SyncRepository,
+    private val syncContextProvider: SyncContextProvider,
 ) : PaymentRepository {
 
     override suspend fun savePayment(aggregate: PaymentAggregate) {
@@ -34,12 +42,15 @@ class OfflineFirstPaymentRepository(
             ?: error("Validated payment aggregate must include a transaction ledger entry")
 
         withContext(Dispatchers.IO) {
-            paymentDao.processPaymentWithSplitsAndHistory(
-                payment = paymentEntity,
-                splits = splitEntities,
-                history = historyToSave,
-                transactionLedger = ledgerEntry
-            )
+            database.withTransaction {
+                paymentDao.processPaymentWithSplitsAndHistory(
+                    payment = paymentEntity,
+                    splits = splitEntities,
+                    history = historyToSave,
+                    transactionLedger = ledgerEntry
+                )
+                enqueuePayment(aggregate)
+            }
         }
     }
 
@@ -60,6 +71,7 @@ class OfflineFirstPaymentRepository(
                     invoiceUpdate.status,
                     java.time.LocalDateTime.now(),
                 ) == 1) { "Invoice ${invoiceUpdate.invoiceId} no longer exists" }
+                enqueuePayment(aggregate)
             }
         }
     }
@@ -222,4 +234,25 @@ class OfflineFirstPaymentRepository(
         syncState = syncState.name,
         version = version
     )
+
+    private suspend fun enqueuePayment(aggregate: PaymentAggregate) {
+        val payment = aggregate.payment
+        val context = syncContextProvider.selectedContextOrNull(payment.branchId) ?: return
+        val entityVersion = payment.version.toLong().coerceAtLeast(1L)
+        syncRepository.enqueueMutation(
+            entityType = SyncEntityType.PAYMENT,
+            entityId = payment.id,
+            operation = SyncOperation.CREATE,
+            priority = SyncPriority.CRITICAL,
+            payloadJson = PaymentSyncPayloads.aggregatePayload(
+                aggregate = aggregate,
+                operation = SyncOperation.CREATE,
+                organizationId = context.organizationId,
+                entityVersion = entityVersion
+            ),
+            context = context,
+            dependencyKey = payment.invoiceId?.let { "invoice:$it" },
+            entityVersion = entityVersion
+        )
+    }
 }
