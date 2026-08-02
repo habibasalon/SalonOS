@@ -1,5 +1,5 @@
-import java.util.Properties
 import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -44,13 +44,29 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(supabaseAnonKey))
     }
 
-    // 1. Defined the signing config profile using your freshly generated JKS
     signingConfigs {
         create("release") {
-            storeFile = file("salonos-release.jks")
-            storePassword = "YOUR_KEYSTORE_PASSWORD" // <-- Put your keystore password here
-            keyAlias = "salonos-key"
-            keyPassword = "YOUR_KEY_PASSWORD"     // <-- Put your key password here (usually identical)
+            val keystoreProperties = Properties()
+            val keystorePropertiesFile = rootProject.file("keystore.properties")
+            check(keystorePropertiesFile.exists()) {
+                "Missing release signing file: ${keystorePropertiesFile.absolutePath}"
+            }
+            keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+
+            fun signingValue(name: String): String = checkNotNull(
+                keystoreProperties.getProperty(name)
+                    ?.trim()
+                    ?.removeSurrounding("\"")
+                    ?.removeSurrounding("'")
+                    ?.takeIf { it.isNotBlank() }
+            ) {
+                "Missing required release signing property: $name"
+            }
+
+            storeFile = rootProject.file(signingValue("storeFile"))
+            storePassword = signingValue("storePassword")
+            keyAlias = signingValue("keyAlias")
+            keyPassword = signingValue("keyPassword")
         }
     }
 
@@ -60,7 +76,6 @@ android {
             isShrinkResources = false // Removes unused layout and string assets
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             
-            // 2. Attached the signing configurations profile
             signingConfig = signingConfigs.getByName("release")
         }
         
